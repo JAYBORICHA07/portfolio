@@ -7,6 +7,7 @@ import BaseLayout from "../../../layouts/BaseLayout.astro";
 import { DRAFTS } from "../../../travel-drafts/list";
 import Murmuration from "../../../travel-drafts/Murmuration.astro";
 import WindowSeat from "../../../travel-drafts/WindowSeat.astro";
+import WholeJourney from "../../../travel-drafts/WholeJourney.astro";
 import PopUp from "../../../travel-drafts/PopUp.astro";
 
 export function getStaticPaths() {
@@ -40,18 +41,25 @@ const current = DRAFTS.find((d) => d.slug === draft);
   </nav>
 
   {draft === "murmuration" && <Murmuration />}
-  {draft === "window-seat" && <WindowSeat />}
+  {
+    draft === "window-seat" && (
+      <>
+        <WindowSeat />
+        <WholeJourney />
+      </>
+    )
+  }
   {draft === "pop-up" && <PopUp />}
   {
     draft === "window-seat" && (
-      <p class="container-page text-meta-mono mt-8">
+      <p class="container-page text-meta-mono mt-1">
         Hills: Copernicus DEM GLO-90 via <a class="underline underline-offset-3" href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, heights exaggerated.
       </p>
     )
   }
   {
-    (draft === "murmuration" || draft === "pop-up") && (
-      <p class="container-page text-meta-mono mt-8">
+    current && (
+      <p class:list={["container-page text-meta-mono", draft === "window-seat" ? "mt-1" : "mt-8"]}>
         Map: <a href="https://github.com/datameet/maps" target="_blank" rel="noopener noreferrer" class="underline underline-offset-3 @hover:text-fg">DataMeet</a>,{" "}
         <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline underline-offset-3 @hover:text-fg">CC BY 4.0</a>, simplified.
       </p>
@@ -151,7 +159,7 @@ const current = DRAFTS.find((d) => d.slug === draft);
     font-family: var(--font-mono);
     font-size: 11px;
     color: inherit;
-    opacity: 0.65;
+    opacity: 0.86;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -165,6 +173,7 @@ const current = DRAFTS.find((d) => d.slug === draft);
       color-mix(in srgb, currentColor 28%, transparent);
   }
   .jp-chapters button[aria-current] {
+    font-weight: 700;
     opacity: 1;
   }
   /* No room for five names on a phone; the current one is already on screen. */

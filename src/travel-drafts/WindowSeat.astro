@@ -4,6 +4,7 @@ import Controls from "./Controls.astro";
 const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
 const month = (when: string) =>
   new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const last = trips.at(-1)!;
 ---
 
 <section class="ws" data-window-seat data-state="idle">
@@ -44,11 +45,18 @@ const month = (when: string) =>
       <div class="ws-leg" data-leg>
         <p class="ws-line">Back in {HOME.place}</p>
         <p class="ws-place">{countWord(trips.length)} places so far</p>
-        <button type="button" class="ws-go" data-begin>Ride again</button>
+        <p class="ws-line">{km(last.totalKm)}, {last.totalStates} states and territories</p>
+        <div class="ws-end">
+          <a href="#whole-journey" class="ws-go">See it all</a>
+          <button type="button" class="ws-again" data-begin>Ride again</button>
+        </div>
       </div>
     </div>
     <button type="button" class="ws-chai" data-chai aria-label="Sip the chai"><b></b><i></i></button>
-    <p class="ws-hint">Use the arrow keys or swipe to change stops. The chai is yours.</p>
+    <p class="ws-hint">
+      Use the arrow keys or swipe to change stops. The chai is yours.
+      <a href="#whole-journey">Skip to the whole journey</a>
+    </p>
     <div class="ws-panel">
       <Controls />
       <div class="jp-chapters">
@@ -59,7 +67,7 @@ const month = (when: string) =>
 </section>
 
 <style>
-  /* The carriage is an illustration with its own daylight, the same in both themes. */
+  /* An illustration with its own colours. The view keeps its daylight in both themes; the dark theme switches the carriage lights off. */
   .ws {
     --wall: #c9d3cf;
     --wall-low: #a9b8b4;
@@ -67,22 +75,39 @@ const month = (when: string) =>
     --ink: #23302f;
     --card: #f6efdc;
     --red: #b4312a;
+    --trim: #e4ebe8;
+    --text: var(--ink);
+    --glass: rgb(255 255 255 / 0.55);
     position: relative;
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template: 1fr auto / minmax(0, 1fr);
     height: calc(100svh - var(--chrome));
     min-height: 520px;
     padding: clamp(14px, 3vw, 34px) clamp(14px, 6vw, 92px) 0;
     background: linear-gradient(var(--wall), var(--wall) 62%, var(--wall-low));
-    color: var(--ink);
+    color: var(--text);
     overflow: hidden;
+  }
+  :global([data-theme="dark"]) .ws {
+    --wall: #1d2624;
+    --wall-low: #141b1a;
+    --metal: #46534f;
+    --card: #e3d9bf;
+    --red: #a32922;
+    --trim: #303c39;
+    --text: #dce5e1;
+    --glass: rgb(255 255 255 / 0.22);
+  }
+  /* Takes the glare off a noon sky in a dark room. */
+  :global([data-theme="dark"]) .ws-window canvas {
+    filter: brightness(0.88);
   }
   .ws-window {
     position: relative;
     min-height: 0;
     border-radius: 26px;
     border: 9px solid var(--metal);
-    box-shadow: 0 0 0 3px #e4ebe8, inset 0 0 0 3px #55625f;
+    box-shadow: 0 0 0 3px var(--trim), inset 0 0 0 3px #55625f;
     background: #55625f;
     overflow: hidden;
   }
@@ -172,6 +197,7 @@ const month = (when: string) =>
     display: grid;
     grid-template-columns: auto 1fr;
     background: var(--card);
+    color: var(--ink);
     border-radius: 6px;
     box-shadow: 0 2px 0 rgb(35 48 47 / 0.18), 0 8px 18px -8px rgb(35 48 47 / 0.45);
     transform: rotate(-1.2deg);
@@ -218,9 +244,25 @@ const month = (when: string) =>
     color: #fff8ea;
     font-size: 0.875rem;
     font-weight: 600;
+    white-space: nowrap;
   }
   .ws-go:hover {
     background: #8f231d;
+  }
+  .ws-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 14px;
+  }
+  .ws-again,
+  .ws-hint a {
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ws-again {
+    white-space: nowrap;
   }
 
   /* A glass of chai on the sill, shivering while the train runs. */
@@ -229,7 +271,7 @@ const month = (when: string) =>
     height: 48px;
     clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%);
     position: relative;
-    background: rgb(255 255 255 / 0.55);
+    background: var(--glass);
   }
   .ws-chai b {
     position: absolute;
@@ -271,6 +313,7 @@ const month = (when: string) =>
   }
   .ws-panel :global(.jp-ctl button) {
     background: var(--card);
+    color: var(--ink);
     border-color: rgb(35 48 47 / 0.35);
   }
   .ws:not([data-state="idle"]) .ws-hint,
@@ -281,7 +324,7 @@ const month = (when: string) =>
 
   @media (max-width: 820px) {
     .ws-sill {
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       padding-top: 14px;
     }
     .ws-hint,
@@ -310,10 +353,13 @@ const month = (when: string) =>
 </style>
 
 <script>
-  import { trips } from "../data/travel";
+  import { HOME, trips } from "../data/travel";
+  import { project } from "../lib/india-projection";
   import { ART } from "./art";
   import { clamp, fit, hash, lerp, paintShapes, smooth } from "./canvas";
+  import { moodOf, NIGHT } from "./moods";
   import { createPlayer } from "./player";
+  import { labelSides } from "./labels";
   import { TERRAIN } from "./terrain";
 
   // Astro may load this on any page that can render the component.
@@ -324,41 +370,13 @@ const month = (when: string) =>
     const legs = [...root.querySelectorAll<HTMLElement>("[data-leg]")];
     const seat = root.querySelector<HTMLElement>("[data-seat]")!;
 
-    // ---- Weather and light, one mood per trip, plus the night run home -------
-    interface Mood {
-      sky: [string, string];
-      sun?: [x: number, y: number, r: number, colour: string];
-      far: string;
-      mid: string;
-      field: string;
-      near: string;
-      ink: string;
-      rain?: boolean;
-      stars?: boolean;
-      snow?: boolean;
-    }
-    const MOODS: Record<string, Mood> = {
-      "imagicaa-khopoli-2024-04": { sky: ["#f3c9a0", "#fbead0"], sun: [0.24, 0.42, 30, "#f08a4b"], far: "#c9a59a", mid: "#8fa07a", field: "#b9b46f", near: "#5d6f45", ink: "#4a4a3c" },
-      "manali-2024-11": { sky: ["#7fb0d6", "#e4f0f5"], sun: [0.8, 0.2, 24, "#fff6dc"], far: "#a9bfd2", mid: "#6d8a86", field: "#93a883", near: "#3f5b4e", ink: "#2f4454", snow: true },
-      "mumbai-matheran-2025-07": { sky: ["#7c8d95", "#b9c6c6"], far: "#84969b", mid: "#547667", field: "#5f8a5c", near: "#2f5440", ink: "#33474a", rain: true },
-      "udaipur-2026-02": { sky: ["#f2b45c", "#fbe4a8"], sun: [0.7, 0.36, 38, "#fff3c9"], far: "#d49a63", mid: "#b98a55", field: "#d8b56d", near: "#8a6a3c", ink: "#6b4a30" },
-      // Delhi in December: a pale sun through the haze.
-      "red-fort-delhi-2026-12": { sky: ["#c3c0b4", "#ece2cb"], sun: [0.3, 0.3, 26, "#fbf3dc"], far: "#c4bba6", mid: "#9ea287", field: "#b7b083", near: "#6c7352", ink: "#4d4a41" },
-      "rishikesh-2026-12": { sky: ["#5fa8ae", "#dcefe4"], sun: [0.16, 0.24, 26, "#fff4cf"], far: "#8fb9ae", mid: "#4f8472", field: "#7fa777", near: "#2c5747", ink: "#25493f" },
-      // Gulabi is Hindi for pink, so: first light on the snow.
-      "gulabi-kantha-2026-12": { sky: ["#8d86b8", "#f7b9b4"], sun: [0.86, 0.34, 26, "#ffe3c4"], far: "#c99bb0", mid: "#8a7a9c", field: "#d8c3cf", near: "#4b4a66", ink: "#4a3f63", snow: true },
-      "mount-abu-2026-08": { sky: ["#51406f", "#f08d6a"], sun: [0.35, 0.56, 34, "#ffd08a"], far: "#7c587f", mid: "#4d4a5e", field: "#4f5c4c", near: "#2b3a34", ink: "#352c46" },
-    };
-    const NIGHT: Mood = { sky: ["#0e1830", "#2b3a5c"], sun: [0.75, 0.2, 18, "#f4efd9"], far: "#22304e", mid: "#1b2740", field: "#1a2836", near: "#0d1622", ink: "#0f1a2c", stars: true };
-    const PLAIN: Mood = MOODS["imagicaa-khopoli-2024-04"]; // for a trip nobody has given weather yet
-
     // ---- Timetable ----------------------------------------------------------
     const RUN = 4.9; // seconds rolling before each stop
     const STOP = 2.4;
     const LEAVE = 1.1; // pulling away into the tunnel
     const LEG = RUN + STOP + LEAVE;
     const LENGTH = 4300; // trackside pixels from tunnel mouth to platform
-    const HOMEWARD = 4.2;
+    const HOMEWARD = 6.4;
     const HOMERUN = 2400;
     const FIRST = 0; // the first leg starts from a standstill at Ahmedabad
     const chapters = trips.map((_, i) => ({ start: i * LEG, still: i * LEG + RUN + 0.1, leave: i * LEG + RUN + STOP }));
@@ -388,10 +406,14 @@ const month = (when: string) =>
       ctx.fill();
     }
 
-    function board(x: number, name: string[], ground: number) {
-      const w = Math.min(330, W * 0.62);
+    const boardWidth = () => Math.min(330, W * 0.62);
+    /** Smaller on a phone for the ride home, to leave sky for the constellation. */
+    const homeBoard = () => (W < 620 ? W * 0.44 : boardWidth());
+    const boardTop = (ground: number, w: number) => ground - w * 0.58;
+
+    function board(x: number, name: string[], ground: number, w: number) {
       const h = w * 0.42;
-      const top = ground - h - w * 0.16;
+      const top = boardTop(ground, w);
       ctx.fillStyle = "#3a3a38";
       ctx.fillRect(x - w * 0.36, top + h, w * 0.035, w * 0.18);
       ctx.fillRect(x + w * 0.325, top + h, w * 0.035, w * 0.18);
@@ -416,7 +438,7 @@ const month = (when: string) =>
       });
     }
 
-    function platform(x: number, name: string[], ground: number, ink: string) {
+    function platform(x: number, name: string[], ground: number, ink: string, sign = boardWidth()) {
       const w = Math.max(W * 2.2, 900);
       ctx.fillStyle = "#b9b2a3";
       ctx.fillRect(x - w / 2, ground, w, H - ground);
@@ -428,15 +450,88 @@ const month = (when: string) =>
         ctx.fillRect(lx - 3, ground - H * 0.42, 6, H * 0.42);
         ctx.fillRect(lx - 22, ground - H * 0.42, 44, 5);
       }
-      board(x, name, ground + 4);
+      board(x, name, ground + 4, sign);
+    }
+
+    // ---- The whole journey, as a constellation over the ride home -------------
+    const from = project(HOME.at);
+    const marks = trips.map((trip) => ({ name: trip.short ?? trip.place, at: project(trip.at) }));
+    const north = Math.min(from[1], ...marks.map((m) => m.at[1]));
+    const south = Math.max(from[1], ...marks.map((m) => m.at[1]));
+    const west = Math.min(from[0], ...marks.map((m) => m.at[0]));
+    const east = Math.max(from[0], ...marks.map((m) => m.at[0]));
+    const mean = (west + east) / 2;
+    const spread = east - west;
+
+    /** Places lit in the order they were visited, each joined to Ahmedabad. */
+    function constellation(p: number) {
+      const narrow = W < 620;
+      const size = narrow || H < 340 ? 11 : 14;
+      const top = Math.max(H * 0.155, H * 0.13 + 8 + size * 0.7); // clear of the first window bar
+      // Unless the window is wide, the board stands right below, so stop short of it.
+      const above = boardTop(H * 0.86 + 4, homeBoard()) - 14 - top;
+      const tall = W < 1000 ? Math.min(H * (narrow ? 0.33 : 0.42), above) : H * 0.42;
+      const k = tall / (south - north);
+      // Drawn wider than the map, as the sky has the room. The true map is below the window.
+      const wide = narrow ? 1.5 : Math.min(3.4, (W * 0.24) / (spread * k));
+      const at = ([x, y]: readonly [number, number]) => [W * (narrow ? 0.5 : 0.67) + (x - mean) * k * wide, top + (y - north) * k] as const;
+      const home = at(from);
+      const points = marks.map((m) => at(m.at));
+      const sides = labelSides([...points, home], size * 1.25);
+      const star = (x: number, y: number, r: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const d = i % 2 ? r * 0.34 : r;
+          ctx.lineTo(x + Math.sin((i * Math.PI) / 4) * d, y - Math.cos((i * Math.PI) / 4) * d);
+        }
+        ctx.fill();
+      };
+      const named = tall > size * 8; // no room for names in a very short window
+      const name = (text: string, [x, y]: readonly [number, number], side: number) => {
+        if (!named) return;
+        ctx.textAlign = side < 0 ? "right" : "left";
+        // A dark edge, so the lines don't cut through the letters.
+        ctx.strokeStyle = "#17213d";
+        ctx.lineWidth = 4;
+        ctx.strokeText(text, x + side * size * 0.85, y + 1);
+        ctx.fillText(text, x + side * size * 0.85, y + 1);
+      };
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.font = `500 ${size}px Satoshi, sans-serif`;
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#ffdf9a";
+      ctx.globalAlpha = 0.55;
+      const lights = marks.map((_, i) => clamp(p * (marks.length + 1) - i));
+      points.forEach(([x, y], i) => {
+        const reach = smooth(clamp(lights[i] * 1.6));
+        ctx.beginPath();
+        ctx.moveTo(...home);
+        ctx.lineTo(lerp(home[0], x, reach), lerp(home[1], y, reach));
+        ctx.stroke();
+      });
+      marks.forEach((m, i) => {
+        const lit = lights[i];
+        const [x, y] = points[i];
+        ctx.globalAlpha = clamp(lit * 2.5 - 1.5);
+        ctx.fillStyle = "#fff6dc";
+        star(x, y, size * 0.5);
+        name(m.name, points[i], sides[i]);
+      });
+      ctx.globalAlpha = clamp(p * 8);
+      ctx.fillStyle = "#ffc857";
+      star(...home, size * 0.75);
+      name(HOME.place, home, sides[marks.length]);
+      ctx.restore();
     }
 
     function render(time: number, clock: number, started: boolean) {
       const homeward = time >= trips.length * LEG;
       const leg = Math.min(trips.length, Math.floor(time / LEG));
       const t = time - leg * LEG;
-      const mood = homeward ? NIGHT : (MOODS[trips[leg].slug] ?? PLAIN);
-      const rolled = homeward ? HOMERUN * (1 - (1 - clamp(t / (HOMEWARD - 1))) ** 2.1) : roll(leg, t);
+      const mood = homeward ? NIGHT : moodOf(trips[leg].slug);
+      const rolled = homeward ? HOMERUN * (1 - (1 - clamp(t / (HOMEWARD - 1.4))) ** 2.1) : roll(leg, t);
       const end = homeward ? HOMERUN : LENGTH;
       // Leaning in your seat: near things shift more than far ones.
       look += (lean - look) * 0.12;
@@ -540,7 +635,7 @@ const month = (when: string) =>
       // Stations: Ahmedabad at the start and finish, each destination at its stop.
       const stop = W * (W < 620 ? 0.5 : 0.27);
       if (leg === 0) platform(stop - s, ["અમદાવાદ", "अहमदाबाद", "AHMEDABAD"], ground, mood.ink);
-      if (homeward) platform(stop + end - s, ["અમદાવાદ", "अहमदाबाद", "AHMEDABAD"], ground, "#3c4358");
+      if (homeward) platform(stop + end - s, ["અમદાવાદ", "अहमदाबाद", "AHMEDABAD"], ground, "#3c4358", homeBoard());
       else {
         platform(stop + end - s, ART[trips[leg].slug].board, ground, mood.ink);
       }
@@ -563,6 +658,8 @@ const month = (when: string) =>
         ctx.fillRect(x - 3, H * 0.06, 7, H);
         ctx.fillRect(x - 24, H * 0.1 - 2, 48, 4);
       }
+
+      if (homeward) constellation(clamp((t - 0.5) / (HOMEWARD - 1.6)));
 
       if (mood.rain) {
         const slant = clamp((roll(leg, t + 0.05) - rolled) / 60) * 34;
@@ -590,7 +687,7 @@ const month = (when: string) =>
         ctx.fillRect(((1 - ((clock * 1.9) % 1)) * 1.3 - 0.15) * W, H * 0.24, 46, 6);
       }
 
-      const arrived = homeward && t > HOMEWARD - 1.2;
+      const arrived = homeward && t > HOMEWARD - 1;
       const show = !started ? 0 : arrived ? legs.length - 1 : homeward ? trips.length : leg + 1;
       legs.forEach((l, i) => l.classList.toggle("is-on", i === show));
       seat.textContent = `W${Math.min(trips.length, leg + 1)}`;
@@ -616,6 +713,14 @@ const month = (when: string) =>
         player.poke(700);
       });
     }
+
+    // The windows in the summary below ride there.
+    document.querySelectorAll<HTMLElement>("[data-ride]").forEach((b) =>
+      b.addEventListener("click", () => {
+        root.scrollIntoView({ block: "end" });
+        player.go(Number(b.dataset.ride));
+      }),
+    );
 
     // Four sips to a glass, then the chaiwala tops it up.
     const chai = root.querySelector<HTMLElement>("[data-chai]")!;

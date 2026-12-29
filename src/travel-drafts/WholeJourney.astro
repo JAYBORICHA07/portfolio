@@ -1,0 +1,361 @@
+---
+/**
+ * The summary under Window seat: the same train seen from outside, one window
+ * per trip, then a map and the totals. Plain HTML, so it works without the ride
+ * or without JS. A window with [data-ride] takes the visitor there; WindowSeat
+ * handles the click.
+ */
+import { INDIA, INDIA_HEIGHT, INDIA_WIDTH } from "../data/india-map";
+import { countWord, HOME, stateName, trips } from "../data/travel";
+import { project } from "../lib/india-projection";
+import { ART, type Tone } from "./art";
+import { labelSides } from "./labels";
+import { moodOf } from "./moods";
+
+const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
+const month = (when: string, style: "short" | "long" = "short") =>
+  new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: style, year: "numeric", timeZone: "UTC" });
+
+const last = trips.at(-1)!;
+const byDistance = [...trips].sort((a, b) => a.km - b.km);
+const nearest = byDistance[0];
+const farthest = byDistance.at(-1)!;
+const months = Map.groupBy(trips, (t) => t.when);
+const busiest = [...months.values()].reduce((a, b) => (b.length > a.length ? b : a));
+
+const home = project(HOME.at);
+const places = trips.map((t) => project(t.at));
+const sides = labelSides([...places, home], 19);
+const visited = new Set(trips.map((t) => t.state));
+
+const windows = trips.map((trip) => {
+  const mood = moodOf(trip.slug);
+  const tones: Record<Tone, string> = { ink: mood.ink, accent: "#c4512a", paper: mood.snow ? "#f4f8fa" : mood.sky[1] };
+  return { trip, mood, shapes: ART[trip.slug].shapes, tones };
+});
+---
+
+<section id="whole-journey" class="wj" aria-labelledby="whole-journey-title">
+  <div class="container-page">
+    <h2 id="whole-journey-title" class="text-title font-700">The whole journey</h2>
+    <p class="mt-3 max-w-text text-body text-muted">
+      {countWord(trips.length)} trips from {HOME.place} since {month(trips[0].when, "long")}, one window each. Pick a window to ride there.
+    </p>
+
+    <ol class="wj-train" data-train style={`--bays:${Math.min(8, trips.length)}`}>
+      {
+        windows.map(({ trip, mood, shapes, tones }, i) => (
+          <li>
+            <button type="button" class="wj-bay" data-ride={i} aria-label={`Ride to ${trip.place}. ${month(trip.when, "long")}, ${stateName(trip.state)}, ${km(trip.km)}`}>
+              <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+                <linearGradient id={`wj-sky-${i}`} x2="0" y2="1">
+                  <stop stop-color={mood.sky[0]} />
+                  <stop offset=".8" stop-color={mood.sky[1]} />
+                </linearGradient>
+                <rect width="600" height="560" fill={`url(#wj-sky-${i})`} />
+                {mood.sun && <circle cx={60 + mood.sun[0] * 480} cy={60 + mood.sun[1] * 260} r={mood.sun[2] * 1.7} fill={mood.sun[3]} />}
+                <path d="M0 420Q90 330 210 384T420 372T600 400V560H0z" fill={mood.far} />
+                <g transform="translate(54 220) scale(.82)" stroke-linecap="round" stroke-linejoin="round">
+                  {shapes.map(({ d, tone, w }) => (w ? <path d={d} fill="none" stroke={tones[tone]} stroke-width={w} /> : <path d={d} fill={tones[tone]} />))}
+                </g>
+                <path d="M0 470Q150 450 300 466T600 458V560H0z" fill={mood.field} />
+                <path d="M0 514Q160 498 330 512T600 504V560H0z" fill={mood.near} />
+              </svg>
+              <span class="wj-place">{trip.place}</span>
+              <span class="wj-meta">
+                <time datetime={trip.when}>{month(trip.when)}</time>
+                <span>{km(trip.km)}</span>
+              </span>
+            </button>
+          </li>
+        ))
+      }
+    </ol>
+
+    <div class="wj-totals">
+      <svg class="wj-map" viewBox={`0 0 ${INDIA_WIDTH} ${INDIA_HEIGHT}`} aria-hidden="true" focusable="false">
+        <g class="wj-land">
+          {INDIA.map(({ id, d }) => <path d={d} class:list={[{ "is-home": id === HOME.state, "is-visited": visited.has(id) }]} />)}
+        </g>
+        {
+          trips.map((trip, i) => {
+            const [x, y] = places[i];
+            return (
+              <g class="wj-route" data-route={i}>
+                <path d={`M${home[0].toFixed(1)} ${home[1].toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`} />
+                <circle cx={x} cy={y} r="4.5" />
+                <text x={x + sides[i] * 11} y={y + 5} text-anchor={sides[i] < 0 ? "end" : "start"}>{trip.short ?? trip.place}</text>
+              </g>
+            );
+          })
+        }
+        <g class="wj-home">
+          <circle cx={home[0]} cy={home[1]} r="6.5" />
+          <text x={home[0] + sides[trips.length] * 13} y={home[1] + 5} text-anchor={sides[trips.length] < 0 ? "end" : "start"}>{HOME.place}</text>
+        </g>
+      </svg>
+
+      <dl class="wj-facts">
+        <div>
+          <dt>All trips together, one way</dt>
+          <dd>{km(last.totalKm)}</dd>
+        </div>
+        <div>
+          <dt>States and territories, {stateName(HOME.state)} included</dt>
+          <dd>{last.totalStates} of {INDIA.length}</dd>
+        </div>
+        <div>
+          <dt>Farthest from home</dt>
+          <dd>{farthest.place}, {km(farthest.km)}</dd>
+        </div>
+        <div>
+          <dt>Closest to home</dt>
+          <dd>{nearest.place}, {km(nearest.km)}</dd>
+        </div>
+        {
+          busiest.length > 1 && (
+            <div>
+              <dt>Busiest month</dt>
+              <dd>{month(busiest[0].when, "long")}, {countWord(busiest.length).toLowerCase()} places</dd>
+            </div>
+          )
+        }
+      </dl>
+    </div>
+    <p class="text-meta-mono mt-8">Distances are straight lines from {HOME.place}.</p>
+  </div>
+</section>
+
+<style>
+  .wj {
+    padding-top: clamp(3rem, 7vw, 5.5rem);
+    scroll-margin-top: 3rem;
+    overflow: hidden;
+  }
+
+  /* ---- The coach. Each bay draws its own slice, so a row is as long as it needs to be. ---- */
+  .wj-train {
+    --body: #25508f;
+    --band: #a9cbe4;
+    --roof: #8d9a9c;
+    --cream: #fbf3df;
+    --under: #2c3233;
+    --wheel: #6f7a7c;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+    margin-top: 2.25rem;
+  }
+  :global([data-theme="dark"]) .wj-train {
+    --body: #1f4377;
+    --band: #6f95b5;
+    --roof: #566163;
+    --under: #3a4142;
+    --wheel: #7f8b8d;
+  }
+  .wj-train li {
+    position: relative;
+    display: flex;
+    padding-bottom: 25px;
+  }
+  /* Underframe, wheels and rail. */
+  .wj-train li::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 25px;
+    background:
+      radial-gradient(circle at 50% 50%, var(--under) 0 3px, var(--wheel) 3.5px 8px, var(--under) 8.5px 10.5px, transparent 11px) calc(50% - 15px) 1px / 22px 22px no-repeat,
+      radial-gradient(circle at 50% 50%, var(--under) 0 3px, var(--wheel) 3.5px 8px, var(--under) 8.5px 10.5px, transparent 11px) calc(50% + 15px) 1px / 22px 22px no-repeat,
+      linear-gradient(var(--under), var(--under)) 0 0 / 100% 7px no-repeat,
+      linear-gradient(rgb(var(--c-line-strong)), rgb(var(--c-line-strong))) 0 100% / 100% 2px no-repeat;
+  }
+  .wj-bay {
+    flex: 1;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-width: 0;
+    padding: 22px 8px 12px;
+    text-align: left;
+    color: var(--cream);
+    background: linear-gradient(var(--roof) 0 9px, var(--body) 9px);
+  }
+  .wj-bay svg {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.08;
+    border: 4px solid var(--band);
+    border-radius: 12px;
+    background: var(--under);
+    transition: transform 260ms var(--ease-out);
+  }
+  .wj-place {
+    margin-top: 10px;
+    padding-inline: 3px;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+  .wj-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 8px;
+    margin-top: 5px;
+    padding-inline: 3px;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .wj-bay:hover svg,
+  .wj-bay:focus-visible svg {
+    border-color: #f5c518;
+    transform: translateY(-3px);
+  }
+  .wj-bay:hover .wj-place {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .wj-bay:focus-visible {
+    outline-offset: -3px;
+    outline-color: #f5c518;
+  }
+
+  @media (min-width: 640px) {
+    .wj-train {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1080px) {
+    /* One long coach: every trip in a row, up to eight. */
+    .wj-train {
+      grid-template-columns: repeat(var(--bays), minmax(0, 1fr));
+    }
+  }
+
+  /* It rolls in from the right, once. */
+  @media (prefers-reduced-motion: no-preference) {
+    .wj-train.is-waiting {
+      transform: translateX(60%);
+    }
+    .wj-train {
+      transition: transform 1500ms var(--ease-out);
+    }
+  }
+
+  /* ---- Map and totals ---- */
+  .wj-totals {
+    display: grid;
+    gap: 2rem clamp(2rem, 6vw, 5rem);
+    margin-top: 3rem;
+  }
+  .wj-map {
+    display: block;
+    width: 100%;
+    max-width: 430px;
+    margin-inline: auto;
+    overflow: visible;
+  }
+  .wj-land path {
+    fill: rgb(var(--c-surface));
+    stroke: rgb(var(--c-line-strong));
+    stroke-width: 0.8;
+    stroke-linejoin: round;
+  }
+  .wj-land .is-visited {
+    fill: color-mix(in srgb, rgb(var(--c-accent)) 20%, rgb(var(--c-surface)));
+  }
+  .wj-land .is-home {
+    fill: color-mix(in srgb, rgb(var(--c-accent)) 38%, rgb(var(--c-surface)));
+  }
+  :global([data-theme="dark"]) .wj-land path {
+    stroke: color-mix(in srgb, rgb(var(--c-subtle)) 60%, transparent);
+  }
+  .wj-route path {
+    fill: none;
+    stroke: rgb(var(--c-accent));
+    stroke-width: 1.6;
+  }
+  .wj-route circle {
+    fill: rgb(var(--c-accent));
+  }
+  .wj-home circle {
+    fill: rgb(var(--c-canvas));
+    stroke: rgb(var(--c-accent));
+    stroke-width: 3.5;
+  }
+  .wj-map text {
+    font-size: 16px;
+    font-weight: 500;
+    fill: rgb(var(--c-fg));
+    paint-order: stroke;
+    stroke: rgb(var(--c-canvas));
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .wj-route,
+  .wj-home {
+    transition: opacity 200ms var(--ease-out);
+  }
+  .wj-map.has-pick .wj-route:not(.is-picked) {
+    opacity: 0.22;
+  }
+  .wj-map .is-picked path {
+    stroke-width: 3;
+  }
+  .wj-facts {
+    align-self: center;
+  }
+  .wj-facts > div {
+    padding-block: 0.95rem;
+    border-bottom: 1px solid rgb(var(--c-line));
+  }
+  .wj-facts > div:last-child {
+    border-bottom: 0;
+  }
+  .wj-facts dt {
+    font-size: 0.875rem;
+    color: rgb(var(--c-muted));
+  }
+  .wj-facts dd {
+    margin-top: 0.15rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 768px) {
+    .wj-totals {
+      grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  const train = document.querySelector<HTMLElement>("[data-train]");
+  if (train) {
+    const map = document.querySelector(".wj-map")!;
+    const routes = map.querySelectorAll("[data-route]");
+    const pick = (e: Event) => {
+      const on = e.target as HTMLElement;
+      const off = e.type === "pointerleave" || e.type === "focusout" || (e.type === "focusin" && !on.matches(":focus-visible"));
+      const bay = off ? null : on.closest<HTMLElement>("[data-ride]");
+      map.classList.toggle("has-pick", !!bay);
+      routes.forEach((r, i) => r.classList.toggle("is-picked", String(i) === bay?.dataset.ride));
+    };
+    for (const type of ["pointerover", "pointerleave", "focusin", "focusout"]) train.addEventListener(type, pick);
+
+    // Watch the section, not the train: the train starts off-screen.
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        train.classList.remove("is-waiting");
+        seen.disconnect();
+      },
+      { rootMargin: "0px 0px -25% 0px" },
+    );
+    train.classList.add("is-waiting");
+    seen.observe(train.parentElement!);
+  }
+</script>
