@@ -1,0 +1,235 @@
+---
+import { stateName, trips } from "../data/travel";
+import { build } from "./one-line";
+
+const { segments, labels, width } = build();
+const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
+const month = (when: string) =>
+  new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const last = trips.at(-1)!;
+---
+
+<section class="ol" data-one-line data-width={width}>
+  <div class="ol-stage">
+    <div class="ol-copy container-page">
+      <div data-note class="is-on">
+        <h1 class="text-title font-700">Five trips, one line</h1>
+        <p class="mt-3 max-w-[42ch] text-lead text-muted">
+          Scroll to draw it. The ground is the real rise and fall between Ahmedabad and each place.
+        </p>
+      </div>
+      {
+        trips.map((t) => (
+          <div data-note>
+            <p class="text-meta-mono">{month(t.when)}</p>
+            <h2 class="mt-1 text-title font-700">{t.place}</h2>
+            <p class="mt-2 text-lead text-muted">
+              {stateName(t.state)}, {km(t.km)} from home
+            </p>
+          </div>
+        ))
+      }
+      <div data-note>
+        <h2 class="text-title font-700">{km(last.totalKm)}, and never lifted the pen</h2>
+        <p class="mt-3 max-w-[42ch] text-lead text-muted">
+          {trips.length} trips, {last.totalStates} states, home every time.
+        </p>
+      </div>
+    </div>
+
+    <svg class="ol-svg" aria-hidden="true">
+      <g data-world>
+        {segments.map((s) => <path d={s.d} class={`ol-${s.kind}`} data-seg data-trip={s.trip} />)}
+        {labels.map((l) => <text x={l.x} y={l.y} text-anchor={l.anchor} data-label={l.x}>{l.text}</text>)}
+        <circle r="5" data-nib />
+      </g>
+    </svg>
+  </div>
+</section>
+<p class="container-page text-meta-mono mt-8">
+  Heights: Copernicus DEM GLO-90 via <a class="underline underline-offset-3" href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, exaggerated about 100 times.
+</p>
+
+<style>
+  .ol {
+    position: relative;
+  }
+  .ol-stage {
+    position: sticky;
+    top: 4rem;
+    height: calc(100svh - 4rem);
+    overflow: hidden;
+  }
+  @media (min-width: 768px) {
+    .ol-stage {
+      top: 4.5rem;
+      height: calc(100svh - 4.5rem);
+    }
+  }
+  .ol-copy {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    padding-top: clamp(1.5rem, 6vh, 4rem);
+  }
+  .ol-copy > div {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  }
+  .ol-copy > .is-on {
+    opacity: 1;
+    transform: none;
+    transition-delay: 120ms;
+  }
+  .ol-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ol-svg path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ol-ground,
+  .ol-home {
+    stroke: rgb(var(--c-fg));
+  }
+  .ol-place {
+    stroke: rgb(var(--c-accent));
+  }
+  .ol-svg circle {
+    fill: rgb(var(--c-accent));
+  }
+  .ol-svg text {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    fill: rgb(var(--c-subtle));
+    transition: opacity 300ms var(--ease-out);
+  }
+</style>
+
+<script>
+  import { clamp, lerp, smooth } from "./canvas";
+
+  // Astro may load this on any page that can render the component.
+  const found = document.querySelector<HTMLElement>("[data-one-line]");
+  if (found) mount(found);
+
+  function mount(root: HTMLElement) {
+    const stage = root.querySelector<HTMLElement>(".ol-stage")!;
+    const world = root.querySelector<SVGGElement>("[data-world]")!;
+    const nib = root.querySelector<SVGCircleElement>("[data-nib]")!;
+    const notes = [...root.querySelectorAll<HTMLElement>("[data-note]")];
+    const labels = [...root.querySelectorAll<SVGTextElement>("[data-label]")];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const width = Number(root.dataset.width);
+
+    let total = 0;
+    const segs = [...root.querySelectorAll<SVGPathElement>("[data-seg]")].map((el) => {
+      const length = el.getTotalLength();
+      const seg = { el, start: total, length, trip: Number(el.dataset.trip) };
+      el.style.strokeDasharray = `${length} ${length + 10}`;
+      total += length;
+      return seg;
+    });
+
+    // Pen position every STEP units, and a smoothed copy for the camera to follow.
+    const STEP = 12;
+    const pen: [number, number][] = [];
+    for (const s of segs) for (let l = (STEP - (s.start % STEP)) % STEP; l < s.length; l += STEP) {
+      const p = s.el.getPointAtLength(l);
+      pen.push([p.x, p.y]);
+    }
+    const blur = (axis: 0 | 1, half: number) => {
+      const sum = [0];
+      pen.forEach((p, i) => sum.push(sum[i] + p[axis]));
+      return pen.map((_, i) => {
+        const a = Math.max(0, i - half);
+        const b = Math.min(pen.length, i + half + 1);
+        return (sum[b] - sum[a]) / (b - a);
+      });
+    };
+    const camX = blur(0, 46);
+    const camY = blur(1, 60);
+
+    const OUTRO = 0.1; // last tenth of the scroll pulls back to show the whole line
+    root.style.height = `${Math.round(total * 0.72 + window.innerHeight * 1.8)}px`;
+
+    let shown = -1;
+    let target = 0;
+    let raf = 0;
+    let before = 0;
+
+    function draw(p: number) {
+      const W = stage.clientWidth;
+      const H = stage.clientHeight;
+      const drawn = clamp(p / (1 - OUTRO));
+      const out = smooth(clamp((p - (1 - OUTRO)) / (OUTRO * 0.75)));
+      // The first stretch is already on the page, so there's something to follow.
+      const len = lerp(Math.min(700, total), total, drawn);
+
+      let trip = 0;
+      for (const s of segs) {
+        const done = clamp((len - s.start) / s.length);
+        s.el.style.strokeDashoffset = String(s.length * (1 - done));
+        s.el.style.visibility = done > 0 ? "visible" : "hidden";
+        if (len >= s.start) trip = s.trip;
+      }
+      const i = Math.min(pen.length - 1, Math.round(len / STEP));
+      const at = segs.findLast((s) => len >= s.start)!;
+      const tip = at.el.getPointAtLength(Math.min(at.length, len - at.start));
+      const near = Math.min(H / 700, W / 560);
+      const far = (W * 0.92) / width;
+      const scale = near * (far / near) ** out;
+      const x = lerp(camX[i], width / 2, out);
+      const y = lerp(camY[i] - 40, 430, out);
+      const cx = W * lerp(W > 700 ? 0.6 : 0.55, 0.5, out);
+      const cy = H * lerp(0.68, 0.62, out);
+      world.setAttribute("transform", `translate(${(cx - x * scale).toFixed(2)} ${(cy - y * scale).toFixed(2)}) scale(${scale.toFixed(4)})`);
+      world.style.strokeWidth = String(lerp(3, W > 700 ? 2.2 : 1.4, out) / scale);
+      nib.setAttribute("cx", tip.x.toFixed(1));
+      nib.setAttribute("cy", tip.y.toFixed(1));
+      nib.style.opacity = String(1 - out);
+      const furthest = pen[i][0];
+      labels.forEach((l) => (l.style.opacity = Number(l.dataset.label) < furthest && out < 0.2 ? "1" : "0"));
+
+      const note = out > 0.35 ? notes.length - 1 : p < 0.012 ? 0 : trip + 1;
+      notes.forEach((n, k) => {
+        n.classList.toggle("is-on", k === note);
+        n.setAttribute("aria-hidden", String(k !== note));
+      });
+    }
+
+    function measure() {
+      const r = root.getBoundingClientRect();
+      const head = window.innerHeight - stage.clientHeight;
+      target = clamp((head - r.top) / (r.height - stage.clientHeight));
+    }
+    function tick(now: number) {
+      const k = reduced.matches ? 1 : 1 - Math.exp(-clamp(now - before, 0, 64) / 110);
+      before = now;
+      shown += (target - shown) * k;
+      if (Math.abs(target - shown) < 0.00004) shown = target;
+      draw(shown);
+      raf = shown === target ? 0 : requestAnimationFrame(tick);
+    }
+    function wake() {
+      measure();
+      if (raf) return;
+      before = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    measure();
+    shown = target;
+    draw(shown);
+    window.addEventListener("scroll", wake, { passive: true });
+    new ResizeObserver(() => {
+      measure();
+      draw(shown);
+    }).observe(stage);
+  }
+</script>

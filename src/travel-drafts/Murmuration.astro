@@ -1,0 +1,325 @@
+---
+import { stateName, trips } from "../data/travel";
+const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
+const month = (when: string) =>
+  new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const last = trips.at(-1)!;
+---
+
+<section class="mu" data-murmuration data-state="idle">
+  <canvas class="mu-canvas" aria-hidden="true"></canvas>
+
+  <div class="mu-intro container-page">
+    <h1 class="max-w-[11ch] text-title font-700">Five trips from Ahmedabad</h1>
+    <button type="button" class="btn-primary mt-5" data-begin>Begin journey</button>
+  </div>
+
+  <ol class="mu-notes container-page">
+    {
+      trips.map((t) => (
+        <li data-note>
+          <p class="text-meta-mono">{month(t.when)}</p>
+          <h2 class="mt-1 text-title font-700">{t.place}</h2>
+          <p class="mt-1 text-body text-muted">{stateName(t.state)}, {km(t.km)} from home</p>
+        </li>
+      ))
+    }
+    <li data-note>
+      <h2 class="text-title font-700">{km(last.totalKm)}, {last.totalStates} states</h2>
+      <button type="button" class="btn-ghost mt-4" data-begin>Fly it again</button>
+    </li>
+  </ol>
+
+  <div class="mu-bar container-page">
+    <button type="button" class="mu-pause" data-pause aria-pressed="false">
+      <span class="when-playing">Pause</span><span class="when-paused">Play</span>
+    </button>
+    <div class="jp-chapters">
+      {trips.map((t, i) => <button type="button" data-chapter={i}>{t.place}</button>)}
+    </div>
+  </div>
+</section>
+
+<style>
+  .mu {
+    position: relative;
+    height: calc(100svh - var(--chrome));
+    min-height: 460px;
+    overflow: hidden;
+  }
+  .mu-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: pan-y;
+  }
+  .mu-intro,
+  .mu-notes {
+    position: absolute;
+    inset-inline: 0;
+    pointer-events: none;
+  }
+  .mu-intro {
+    top: clamp(1rem, 6vh, 4rem);
+    transition: opacity 300ms var(--ease-out);
+  }
+  .mu-intro button,
+  .mu-notes button {
+    pointer-events: auto;
+  }
+  .mu-notes {
+    top: clamp(1rem, 6vh, 4rem);
+    display: grid;
+  }
+  .mu-notes li {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out), visibility 0s 300ms;
+  }
+  .mu-notes li.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+  .mu-bar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    color: rgb(var(--c-fg));
+    transition: opacity 300ms var(--ease-out);
+  }
+  .mu-pause {
+    flex: none;
+    min-width: 4.2rem;
+    height: 36px;
+    border: 1px solid rgb(var(--c-line-strong));
+    border-radius: 8px;
+    background: rgb(var(--c-surface));
+    font-size: 0.875rem;
+  }
+  .when-paused,
+  [data-state="paused"] .when-playing {
+    display: none;
+  }
+  [data-state="paused"] .when-paused {
+    display: inline;
+  }
+  .mu:not([data-state="idle"]) .mu-intro,
+  .mu[data-state="idle"] .mu-bar {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .mu[data-state="done"] .mu-pause {
+    visibility: hidden;
+  }
+</style>
+
+<script>
+  import { INDIA, INDIA_HEIGHT, INDIA_WIDTH } from "../data/india-map";
+  import { HOME, trips } from "../data/travel";
+  import { project } from "../lib/india-projection";
+  import { ART } from "./art";
+  import { clamp, easeInOut, easeOut, fit, hash, lerp, onTheme, paintShapes, token } from "./canvas";
+  import { createPlayer } from "./player";
+
+  // Astro may load this on any page that can render the component.
+  const found = document.querySelector<HTMLElement>("[data-murmuration]");
+  if (found) mount(found);
+
+  function mount(root: HTMLElement) {
+    const canvas = root.querySelector("canvas")!;
+    const notes = [...root.querySelectorAll<HTMLElement>("[data-note]")];
+
+    // ---- Where the dots live ------------------------------------------------
+    const COUNT = window.innerWidth < 700 ? 3400 : 6200;
+    const scratch = Object.assign(document.createElement("canvas"), { width: 600, height: 670 });
+    const sc = scratch.getContext("2d", { willReadFrequently: true })!;
+
+    /** Reads the scratch canvas on a jittered grid. `keep` turns a pixel into a tag, or -1 for empty. */
+    function sample(keep: (r: number, g: number, b: number, a: number) => number, w: number, h: number, count: number) {
+      const px = sc.getImageData(0, 0, w, h).data;
+      let filled = 0;
+      for (let i = 3; i < w * h * 4; i += 4) if (keep(px[i - 3], px[i - 2], px[i - 1], px[i]) >= 0) filled++;
+      const gap = Math.sqrt(filled / count) * 0.985;
+      const out: [number, number, number][] = [];
+      let n = 0;
+      for (let row = 0; row * gap < h; row++)
+        for (let col = 0; col * gap < w; col++) {
+          const x = (col + (row % 2 ? 0.5 : 0) + (hash(n++) - 0.5) * 0.5) * gap;
+          const y = (row + (hash(n++) - 0.5) * 0.5) * gap;
+          const at = (Math.floor(y) * w + Math.floor(x)) * 4;
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          const tag = keep(px[at], px[at + 1], px[at + 2], px[at + 3]);
+          if (tag >= 0) out.push([x, y, tag]);
+        }
+      // Exactly `count`, spread over the shape; then left to right, so dots fly in coherent bands.
+      const picked = Array.from({ length: count }, (_, i) => out[Math.floor((i * out.length) / count)]);
+      return picked.sort((a, b) => a[0] - b[0]);
+    }
+
+    INDIA.forEach(({ d }, i) => {
+      sc.fillStyle = `rgb(${i * 7},0,255)`;
+      sc.strokeStyle = sc.fillStyle;
+      const path = new Path2D(d);
+      sc.fill(path);
+      if (INDIA[i].id === "LD" || INDIA[i].id === "AN") sc.lineWidth = 2, sc.stroke(path);
+    });
+    const land = sample((r, _g, b, a) => (a > 200 && b > 200 ? Math.min(35, Math.round(r / 7)) : -1), INDIA_WIDTH, INDIA_HEIGHT, COUNT);
+
+    const scenes = trips.map((t) => {
+      sc.clearRect(0, 0, 600, 670);
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      paintShapes(sc, ART[t.slug].shapes, { ink: "rgb(0,0,255)", accent: "rgb(255,0,255)", paper: "rgb(0,255,0)" });
+      return sample((r, g, b, a) => (a > 140 && b > 140 && g < 110 ? (r > 128 ? 1 : 0) : -1), 600, 310, COUNT);
+    });
+
+    const home = project(HOME.at);
+    const ends = trips.map((t) => project(t.at));
+    const stateOf = trips.map((t) => INDIA.findIndex((s) => s.id === t.state));
+    const homeState = INDIA.findIndex((s) => s.id === HOME.state);
+    const seed = Float32Array.from({ length: COUNT }, (_, i) => hash(i + 9000));
+
+    // ---- Timing -------------------------------------------------------------
+    const LINE = 1.2; // the route reaches out from home
+    const LIFT = 2.3; // map → landmark
+    const HOLD = 3.1;
+    const LAND = 1.9; // landmark → map
+    const TRIP = LINE + LIFT + HOLD + LAND;
+    const chapters = trips.map((_, i) => ({ start: i * TRIP, still: i * TRIP + LINE + LIFT + 1 }));
+
+    // ---- Drawing ------------------------------------------------------------
+    let W = 1;
+    let H = 1;
+    let colour = { ink: "", accent: "", faint: "", home: "" };
+    const pointer = { x: -999, y: -999 };
+
+    function render(time: number, clock: number, started: boolean) {
+      const trip = Math.min(trips.length - 1, Math.floor(time / TRIP));
+      const over = time >= trips.length * TRIP - 0.001;
+      const t = over ? TRIP : time - trip * TRIP;
+
+      const up = clamp((t - LINE) / LIFT);
+      const down = clamp((t - LINE - LIFT - HOLD) / LAND);
+      const inScene = started && !over && up > 0 && down < 1;
+
+      // Map sits right of the words on wide screens, below them on tall ones.
+      const wide = W > 820;
+      const mapH = wide ? H * 0.86 : H * 0.55;
+      const ms = Math.min(mapH / INDIA_HEIGHT, (W * 0.94) / INDIA_WIDTH);
+      const mx = (wide ? W * 0.6 : W / 2) - (INDIA_WIDTH * ms) / 2;
+      const my = (wide ? H * 0.47 : H * 0.585) - (INDIA_HEIGHT * ms) / 2;
+      const ss = Math.min((W * 0.92) / 600, (H * (wide ? 0.62 : 0.5)) / 300, 1.6);
+      const sx = W / 2 - 300 * ss;
+      const sy = H * (wide ? 0.84 : 0.76) - 300 * ss;
+
+      const scene = scenes[trip];
+      const to = ends[trip];
+      ctx.clearRect(0, 0, W, H);
+      const buckets: Record<string, number[]> = { ink: [], accent: [], faint: [], home: [] };
+      const reach = 70;
+
+      for (let i = 0; i < COUNT; i++) {
+        const m = land[i];
+        const breathe = Math.sin(clock * 0.9 + m[0] * 0.02 + m[1] * 0.014) * 0.9;
+        let x = mx + m[0] * ms + breathe;
+        let y = my + m[1] * ms + breathe * 0.6;
+
+        const visited = started && trips.some((_, k) => stateOf[k] === m[2] && (k < trip || (k === trip && (over || down > 0 || t > LINE * 0.8))));
+        let ink = m[2] === homeState ? "home" : visited ? "accent" : "faint";
+
+        if (inScene) {
+          const s = scene[i];
+          // Lift-off spreads outwards from the destination; landing runs the other way.
+          const far = clamp(Math.hypot(m[0] - to[0], m[1] - to[1]) / 520);
+          const k = down > 0 ? 1 - clamp(down * 1.5 - far * 0.5) : clamp(up * 1.55 - far * 0.55);
+          const e = easeInOut(k);
+          const tx = sx + s[0] * ss + Math.sin(clock * 1.3 + s[1] * 0.05) * 0.5;
+          const ty = sy + s[1] * ss + Math.cos(clock * 1.1 + s[0] * 0.04) * 0.5;
+          // The flock: neighbours share a curl, so the crowd turns as one.
+          const air = Math.sin(Math.PI * k);
+          const turn = m[0] * 0.012 + m[1] * 0.009 + time * 1.7;
+          const swing = air * Math.min(W, H) * (0.13 + seed[i] * 0.09);
+          x = lerp(x, tx, e) + Math.cos(turn) * swing;
+          y = lerp(y, ty, e) + Math.sin(turn * 1.3) * swing * 0.8 - air * H * 0.07;
+          if (e > 0.5) ink = s[2] ? "accent" : "ink";
+        }
+
+        const dx = x - pointer.x;
+        const dy = y - pointer.y;
+        const near = Math.hypot(dx, dy);
+        if (near < reach && near > 0.1) {
+          const push = ((1 - near / reach) ** 2 * 26) / near;
+          x += dx * push;
+          y += dy * push;
+        }
+        buckets[ink].push(x, y);
+      }
+
+      const size = Math.max(1.6, Math.min(3, ms * 2.7));
+      for (const key of ["faint", "home", "ink", "accent"] as const) {
+        ctx.fillStyle = colour[key];
+        const b = buckets[key];
+        for (let i = 0; i < b.length; i += 2) ctx.fillRect(b[i] - size / 2, b[i + 1] - size / 2, size, size);
+      }
+
+      // Route: a beaded arc from home, for this trip and the ones already flown.
+      if (started) {
+        const away = inScene ? Math.max(0, 1 - up * 3) + clamp(down * 3 - 2) : 1;
+        if (away > 0.01) {
+          ctx.fillStyle = colour.accent;
+          for (let k = 0; k <= trip; k++) {
+            const grow = k < trip || over ? 1 : easeOut(clamp(t / LINE));
+            const [ax, ay] = home;
+            const [bx, by] = ends[k];
+            const len = Math.hypot(bx - ax, by - ay);
+            const bend = 0.16 * len * (bx >= ax ? 1 : -1);
+            const qx = (ax + bx) / 2 + ((by - ay) / len) * bend;
+            const qy = (ay + by) / 2 - ((bx - ax) / len) * bend;
+            const beads = Math.max(8, Math.round((len * ms) / 7));
+            ctx.globalAlpha = clamp(away) * (k === trip ? 1 : 0.55);
+            for (let j = 0; j <= beads * grow; j++) {
+              const u = j / beads;
+              const px = (1 - u) ** 2 * ax + 2 * (1 - u) * u * qx + u * u * bx;
+              const py = (1 - u) ** 2 * ay + 2 * (1 - u) * u * qy + u * u * by;
+              ctx.beginPath();
+              ctx.arc(mx + px * ms, my + py * ms, j === beads ? 4.5 : 1.6, 0, 7);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = clamp(away);
+          ctx.fillStyle = colour.ink;
+          ctx.beginPath();
+          ctx.arc(mx + home[0] * ms, my + home[1] * ms, 4.5, 0, 7);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      const on = !started ? -1 : over ? trips.length : up > 0.35 && down < 0.4 ? trip : -1;
+      notes.forEach((n, i) => n.classList.toggle("is-on", i === on));
+    }
+
+    const ctx = fit(canvas, (w, h) => {
+      W = w;
+      H = h;
+      queueMicrotask(() => player.repaint());
+    });
+    const player = createPlayer(root, chapters, trips.length * TRIP, render);
+    onTheme(() => {
+      colour = { ink: token("fg", 0.9), accent: token("accent"), faint: token("subtle", 0.75), home: token("fg", 0.85) };
+      player.repaint();
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      pointer.x = e.offsetX;
+      pointer.y = e.offsetY;
+    });
+    canvas.addEventListener("pointerleave", () => (pointer.x = pointer.y = -999));
+  }
+</script>

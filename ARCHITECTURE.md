@@ -158,6 +158,8 @@ Design intent of the current six: one entry per way a business actually wants to
 
 ---
 
+**Drafts being compared** (`src/travel-drafts/`, route `src/pages/travel/drafts/[...draft].astro`): One line (scroll), Murmuration and Window seat (press Begin, plays itself), Pop-up map (tap and drag). They are live but unlisted at `/travel/drafts`: nothing links there, the pages are `noindex`, and the sitemap skips them. When one is chosen, move it into `travel.astro` and delete the rest. One line uses Copernicus DEM elevations via Open-Meteo; keep that credit if it ships.
+
 ## 9. SEO / meta
 
 `BaseLayout` emits description, canonical (from `Astro.site` + pathname), OG (`type`, `site_name`, `title`, `description`, `url`, `image`), Twitter `summary_large_image`, and the RSS alternate link. `SITE` in `src/lib/constants.ts` holds the defaults. `public/og-image.png` is still from the old dark design and should be regenerated in the light theme (1200×630).

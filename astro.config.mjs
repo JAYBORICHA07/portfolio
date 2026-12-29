@@ -13,7 +13,7 @@ export default defineConfig({
   redirects: {
     "/projects": "/",
   },
-  integrations: [sitemap(), robotsTxt(), UnoCSS({ injectReset: true }), icon()],
+  integrations: [sitemap({ filter: (page) => !page.includes("/travel/drafts") }), robotsTxt(), UnoCSS({ injectReset: true }), icon()],
   markdown: {
     remarkPlugins: [remarkReadingTime],
     shikiConfig: {
