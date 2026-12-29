@@ -8,7 +8,6 @@ export interface Mood {
   near: string;
   ink: string;
   rain?: boolean;
-  stars?: boolean;
   snow?: boolean;
 }
 const MOODS: Record<string, Mood> = {
@@ -23,7 +22,41 @@ const MOODS: Record<string, Mood> = {
   "gulabi-kantha-2026-12": { sky: ["#8d86b8", "#f7b9b4"], sun: [0.86, 0.34, 26, "#ffe3c4"], far: "#c99bb0", mid: "#8a7a9c", field: "#d8c3cf", near: "#4b4a66", ink: "#4a3f63", snow: true },
   "mount-abu-2026-08": { sky: ["#51406f", "#f08d6a"], sun: [0.35, 0.56, 34, "#ffd08a"], far: "#7c587f", mid: "#4d4a5e", field: "#4f5c4c", near: "#2b3a34", ink: "#352c46" },
 };
-export const NIGHT: Mood = { sky: ["#0e1830", "#2b3a5c"], sun: [0.9, 0.2, 18, "#f4efd9"], far: "#22304e", mid: "#1b2740", field: "#1a2836", near: "#0d1622", ink: "#0f1a2c", stars: true };
+export const NIGHT: Mood = { sky: ["#0e1830", "#2b3a5c"], far: "#22304e", mid: "#1b2740", field: "#1a2836", near: "#0d1622", ink: "#0f1a2c" };
 const PLAIN = MOODS["imagicaa-khopoli-2024-04"]; // for a trip nobody has given weather yet
 
 export const moodOf = (slug: string): Mood => MOODS[slug] ?? PLAIN;
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** Between two "#rrggbb" colours. */
+export function mix(a: string, b: string, t: number): string {
+  const to = channels(b);
+  return `#${channels(a).map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The same place as evening falls: `dusk` 0 is its own daylight, 1 is night. The sun is left to the caller. */
+export function evening(mood: Mood, dusk: number): Mood {
+  if (dusk <= 0) return mood;
+  const to = (key: "far" | "mid" | "field" | "near" | "ink") => mix(mood[key], NIGHT[key], dusk);
+  return {
+    ...mood,
+    sky: [mix(mood.sky[0], NIGHT.sky[0], dusk), mix(mood.sky[1], NIGHT.sky[1], dusk)],
+    far: to("far"),
+    mid: to("mid"),
+    field: to("field"),
+    near: to("near"),
+    ink: to("ink"),
+  };
+}
+
+/** Constellation colours: pale at night, inked on a bright day sky. */
+export function starlight(day: Mood, dusk: number) {
+  const pale = parseInt(day.sky[0].slice(1, 3), 16) < 0x60 && parseInt(day.sky[0].slice(3, 5), 16) < 0x60;
+  const by = pale ? 1 : dusk;
+  return {
+    line: mix(day.ink, "#ffdf9a", by),
+    fill: mix(day.ink, "#fff6dc", by),
+    home: mix(day.ink, "#ffc857", by),
+    edge: mix(mix(day.sky[0], day.sky[1], 0.5), "#17213d", dusk),
+  };
+}

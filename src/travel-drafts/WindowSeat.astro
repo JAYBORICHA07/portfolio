@@ -144,7 +144,7 @@ const last = trips.at(-1)!;
   .ws-chain {
     position: absolute;
     top: clamp(26px, 5vw, 56px);
-    right: clamp(28px, 8.2vw, 126px);
+    left: clamp(28px, 8.2vw, 126px); /* the right-hand sky is for the stars */
     z-index: 2;
     display: grid;
     justify-items: center;
@@ -342,7 +342,7 @@ const last = trips.at(-1)!;
     }
     .ws-chain {
       top: 28px;
-      right: 28px;
+      left: 28px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -356,8 +356,8 @@ const last = trips.at(-1)!;
   import { HOME, trips } from "../data/travel";
   import { project } from "../lib/india-projection";
   import { ART } from "./art";
-  import { clamp, fit, hash, lerp, paintShapes, smooth } from "./canvas";
-  import { moodOf, NIGHT } from "./moods";
+  import { clamp, easeInOut, fit, hash, lerp, paintShapes, smooth } from "./canvas";
+  import { evening, mix, moodOf, NIGHT, starlight, type Mood } from "./moods";
   import { createPlayer } from "./player";
   import { labelSides } from "./labels";
   import { TERRAIN } from "./terrain";
@@ -371,15 +371,19 @@ const last = trips.at(-1)!;
     const seat = root.querySelector<HTMLElement>("[data-seat]")!;
 
     // ---- Timetable ----------------------------------------------------------
-    const RUN = 4.9; // seconds rolling before each stop
-    const STOP = 2.4;
+    const RUN = 4.4; // seconds rolling before each stop
+    const STOP = 3.1;
     const LEAVE = 1.1; // pulling away into the tunnel
     const LEG = RUN + STOP + LEAVE;
-    const LENGTH = 4300; // trackside pixels from tunnel mouth to platform
-    const HOMEWARD = 6.4;
+    const LENGTH = 3900; // trackside pixels from tunnel mouth to platform
+    const HOMEWARD = 5.4;
+    // On arrival: a moment of daylight, then evening falls and the new star climbs into the sky.
+    const DUSK = 0.5;
+    const FALL = 1;
+    const RISE = 1.2;
     const HOMERUN = 2400;
     const FIRST = 0; // the first leg starts from a standstill at Ahmedabad
-    const chapters = trips.map((_, i) => ({ start: i * LEG, still: i * LEG + RUN + 0.1, leave: i * LEG + RUN + STOP }));
+    const chapters = trips.map((_, i) => ({ start: i * LEG, still: i * LEG + RUN + DUSK + 0.3 + RISE, leave: i * LEG + RUN + STOP }));
     const duration = trips.length * LEG + HOMEWARD;
 
     /** Distance rolled within a leg. */
@@ -453,7 +457,7 @@ const last = trips.at(-1)!;
       board(x, name, ground + 4, sign);
     }
 
-    // ---- The whole journey, as a constellation over the ride home -------------
+    // ---- The whole journey, one star per station reached ---------------------
     const from = project(HOME.at);
     const marks = trips.map((trip) => ({ name: trip.short ?? trip.place, at: project(trip.at) }));
     const north = Math.min(from[1], ...marks.map((m) => m.at[1]));
@@ -463,8 +467,11 @@ const last = trips.at(-1)!;
     const mean = (west + east) / 2;
     const spread = east - west;
 
-    /** Places lit in the order they were visited, each joined to Ahmedabad. */
-    function constellation(p: number) {
+    /** Wide windows keep the right-hand sky for the stars, and the landmark left of it. */
+    const roomy = () => W >= 620 && W / H > 1.8;
+
+    /** Where the stars hang. The same spot on every leg, so the sky fills up as you travel. */
+    function chart() {
       const narrow = W < 620;
       const size = narrow || H < 340 ? 11 : 14;
       const top = Math.max(H * 0.155, H * 0.13 + 8 + size * 0.7); // clear of the first window bar
@@ -473,56 +480,121 @@ const last = trips.at(-1)!;
       const tall = W < 1000 ? Math.min(H * (narrow ? 0.33 : 0.42), above) : H * 0.42;
       const k = tall / (south - north);
       // Drawn wider than the map, as the sky has the room. The true map is below the window.
-      const wide = narrow ? 1.5 : Math.min(3.4, (W * 0.24) / (spread * k));
-      const at = ([x, y]: readonly [number, number]) => [W * (narrow ? 0.5 : 0.67) + (x - mean) * k * wide, top + (y - north) * k] as const;
+      const wide = narrow ? 1.5 : Math.min(3.4, (W * (roomy() ? 0.175 : 0.24)) / (spread * k));
+      const at = ([x, y]: readonly [number, number]) => [W * (narrow ? 0.5 : roomy() ? 0.835 : 0.67) + (x - mean) * k * wide, top + (y - north) * k] as const;
       const home = at(from);
       const points = marks.map((m) => at(m.at));
       const sides = labelSides([...points, home], size * 1.25);
-      const star = (x: number, y: number, r: number) => {
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const d = i % 2 ? r * 0.34 : r;
-          ctx.lineTo(x + Math.sin((i * Math.PI) / 4) * d, y - Math.cos((i * Math.PI) / 4) * d);
-        }
-        ctx.fill();
-      };
-      const named = tall > size * 8; // no room for names in a very short window
+      return { home, points, sides, size, named: tall > size * 8 }; // no room for names in a very short window
+    }
+
+    function star(x: number, y: number, r: number) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const d = i % 2 ? r * 0.34 : r;
+        ctx.lineTo(x + Math.sin((i * Math.PI) / 4) * d, y - Math.cos((i * Math.PI) / 4) * d);
+      }
+      ctx.closePath();
+    }
+
+    /**
+     * The first `count` places, each joined to Ahmedabad. `names` fades their
+     * labels; `pass` (0 to 1) sends a glint along them in the order they were visited.
+     */
+    function constellation(count: number, day: Mood, dusk: number, alpha: number, names: number, pass = 0) {
+      const { home, points, sides, size, named } = chart();
+      const { line, fill, home: gold, edge } = starlight(day, dusk);
       const name = (text: string, [x, y]: readonly [number, number], side: number) => {
-        if (!named) return;
+        if (!named || names <= 0) return;
+        ctx.globalAlpha = names * alpha;
         ctx.textAlign = side < 0 ? "right" : "left";
-        // A dark edge, so the lines don't cut through the letters.
-        ctx.strokeStyle = "#17213d";
+        // An edge in the sky's colour, so the lines don't cut through the letters.
+        ctx.strokeStyle = edge;
         ctx.lineWidth = 4;
         ctx.strokeText(text, x + side * size * 0.85, y + 1);
         ctx.fillText(text, x + side * size * 0.85, y + 1);
       };
       ctx.save();
       ctx.textBaseline = "middle";
-      ctx.font = `500 ${size}px Satoshi, sans-serif`;
+      ctx.font = `${dusk > 0.5 ? 500 : 600} ${size}px Satoshi, sans-serif`;
       ctx.lineJoin = "round";
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = "#ffdf9a";
-      ctx.globalAlpha = 0.55;
-      const lights = marks.map((_, i) => clamp(p * (marks.length + 1) - i));
-      points.forEach(([x, y], i) => {
-        const reach = smooth(clamp(lights[i] * 1.6));
-        ctx.beginPath();
+      ctx.lineWidth = lerp(1.4, 1, dusk);
+      ctx.strokeStyle = line;
+      ctx.globalAlpha = 0.55 * alpha;
+      ctx.beginPath();
+      for (const point of points.slice(0, count)) {
         ctx.moveTo(...home);
-        ctx.lineTo(lerp(home[0], x, reach), lerp(home[1], y, reach));
-        ctx.stroke();
+        ctx.lineTo(...point);
+      }
+      ctx.stroke();
+      ctx.fillStyle = fill;
+      points.slice(0, count).forEach((point, i) => {
+        const glint = pass > 0 ? Math.max(0, 1 - Math.abs(pass * (count + 1) - i - 1)) : 0;
+        ctx.globalAlpha = alpha;
+        star(...point, size * (0.5 + glint * 0.6));
+        ctx.fill();
+        name(marks[i].name, point, sides[i]);
       });
-      marks.forEach((m, i) => {
-        const lit = lights[i];
-        const [x, y] = points[i];
-        ctx.globalAlpha = clamp(lit * 2.5 - 1.5);
-        ctx.fillStyle = "#fff6dc";
-        star(x, y, size * 0.5);
-        name(m.name, points[i], sides[i]);
-      });
-      ctx.globalAlpha = clamp(p * 8);
-      ctx.fillStyle = "#ffc857";
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = gold;
       star(...home, size * 0.75);
+      ctx.fill();
       name(HOME.place, home, sides[marks.length]);
+      ctx.restore();
+    }
+
+    /** Its name, once it has settled. */
+    function newName(i: number, alpha: number) {
+      const { points, sides, size, named } = chart();
+      if (!named || alpha <= 0) return;
+      const [x, y] = points[i];
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `600 ${size}px Satoshi, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = sides[i] < 0 ? "right" : "left";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#17213d";
+      ctx.fillStyle = "#ffe08a";
+      ctx.strokeText(marks[i].name, x + sides[i] * size, y + 1);
+      ctx.fillText(marks[i].name, x + sides[i] * size, y + 1);
+      ctx.restore();
+    }
+
+    /** The star for a place just reached: up from the landmark, into its spot, then its line home. */
+    function newStar(i: number, p: number, [x0, y0]: readonly [number, number]) {
+      if (p <= 0) return;
+      const { home, points, size } = chart();
+      const [x1, y1] = points[i];
+      const f = easeInOut(clamp(p / 0.72));
+      const x = lerp(x0, x1, f);
+      const y = lerp(y0, y1, f) - Math.sin(f * Math.PI) * H * 0.07;
+      const settle = clamp((p - 0.72) / 0.28);
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      if (settle > 0) {
+        for (const [colour, width] of [["rgba(30,26,40,.45)", 4], ["#ffe08a", 1.8]] as const) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(lerp(x1, home[0], settle), lerp(y1, home[1], settle));
+          ctx.stroke();
+        }
+      }
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, size * 2.6);
+      glow.addColorStop(0, "rgba(255,226,140,.85)");
+      glow.addColorStop(1, "rgba(255,226,140,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - size * 3, y - size * 3, size * 6, size * 6);
+      star(x, y, size * (0.7 + 0.5 * Math.sin(Math.min(1, p) * Math.PI)) * clamp(p * 6));
+      ctx.strokeStyle = "rgba(30,26,40,.7)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "#fff3c4";
+      ctx.fill();
       ctx.restore();
     }
 
@@ -530,7 +602,9 @@ const last = trips.at(-1)!;
       const homeward = time >= trips.length * LEG;
       const leg = Math.min(trips.length, Math.floor(time / LEG));
       const t = time - leg * LEG;
-      const mood = homeward ? NIGHT : moodOf(trips[leg].slug);
+      const day = homeward ? NIGHT : moodOf(trips[leg].slug);
+      const dusk = homeward ? 1 : smooth(clamp((t - RUN - DUSK) / FALL));
+      const mood = homeward ? NIGHT : evening(day, dusk);
       const rolled = homeward ? HOMERUN * (1 - (1 - clamp(t / (HOMEWARD - 1.4))) ** 2.1) : roll(leg, t);
       const end = homeward ? HOMERUN : LENGTH;
       // Leaning in your seat: near things shift more than far ones.
@@ -551,22 +625,25 @@ const last = trips.at(-1)!;
       ctx.fillStyle = sky;
       ctx.fillRect(0, -4, W, H + 8);
 
-      if (mood.stars) {
+      if (dusk > 0) {
         ctx.fillStyle = "#fff";
         for (let i = 0; i < 90; i++) {
-          ctx.globalAlpha = 0.35 + 0.5 * hash(i + 40);
+          ctx.globalAlpha = (0.35 + 0.5 * hash(i + 40)) * dusk;
           ctx.fillRect(hash(i) * W, hash(i + 200) * horizon * 0.85, 1.6, 1.6);
         }
         ctx.globalAlpha = 1;
       }
       if (mood.sun) {
+        // Setting, once the train is in.
         const [x, y, r, c] = mood.sun;
+        ctx.globalAlpha = 1 - dusk;
         ctx.fillStyle = c;
         ctx.beginPath();
-        ctx.arc(W * x, H * y, r, 0, 7);
+        ctx.arc(W * x, H * (y + dusk * 0.3), r, 0, 7);
         ctx.fill();
-      } else {
+      } else if (!homeward) {
         // Monsoon cloud: heavy, low, and barely moving.
+        ctx.globalAlpha = 1 - dusk;
         ctx.fillStyle = "rgba(78,92,99,.45)";
         for (let i = 0; i < 7; i++) {
           ctx.beginPath();
@@ -574,6 +651,15 @@ const last = trips.at(-1)!;
           ctx.fill();
         }
       }
+
+      ctx.globalAlpha = dusk;
+      if (dusk > 0) {
+        ctx.fillStyle = "#f4efd9";
+        ctx.beginPath();
+        ctx.arc(W * (narrow ? 0.88 : 0.2), H * (0.19 + 0.12 * (1 - dusk)), 18, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       // Far ridge: the actual ground along this route, rising as you near it.
       const heights = homeward ? null : TERRAIN[trips[leg].slug];
@@ -591,18 +677,28 @@ const last = trips.at(-1)!;
         mood.far,
       );
 
+      const span = Math.min(W * (narrow ? 0.92 : 0.62), H * 0.95);
+      const middle = W * (narrow ? 0.5 : roomy() ? 0.555 : 0.64) + (end - s) * 0.17;
+      const peak = [middle, horizon + H * 0.035 - span * 0.3] as const;
+
+      // Every place reached so far: behind the landmark by day, out in front once it's dark.
+      const begun = started && (leg > 0 || rolled > W * 0.6);
+      const clear = 1 - clamp((W - middle + span / 2) / (span * 0.3));
+      if (!homeward && begun) constellation(leg, day, dusk, 1 - dusk, clear);
+
       // The landmark waits on the horizon and slides into frame as the train brakes.
-      if (!homeward) {
-        const size = Math.min(W * (W < 620 ? 0.92 : 0.62), H * 0.95);
-        const scale = size / 600;
-        const cx = W * (W < 620 ? 0.5 : 0.64) + (end - s) * 0.17;
-        if (cx - size / 2 < W + 20 && cx + size / 2 > -20) {
-          ctx.save();
-          ctx.translate(cx - size / 2, horizon + H * 0.035 - 300 * scale);
-          ctx.scale(scale, scale);
-          paintShapes(ctx, ART[trips[leg].slug].shapes, { ink: mood.ink, accent: "#c4512a", paper: mood.snow ? "#f4f8fa" : mood.sky[1] });
-          ctx.restore();
-        }
+      if (!homeward && middle - span / 2 < W + 20 && middle + span / 2 > -20) {
+        const scale = span / 600;
+        const dim = dusk * (roomy() ? 0.4 : 0.66);
+        ctx.save();
+        ctx.translate(middle - span / 2, horizon + H * 0.035 - 300 * scale);
+        ctx.scale(scale, scale);
+        paintShapes(ctx, ART[trips[leg].slug].shapes, {
+          ink: mood.ink,
+          accent: mix("#c4512a", NIGHT.mid, dim),
+          paper: mix(day.snow ? "#f4f8fa" : day.sky[1], NIGHT.sky[1], dim),
+        });
+        ctx.restore();
       }
 
       // Low hills part around the landmark so it stays readable at the stop.
@@ -644,7 +740,7 @@ const last = trips.at(-1)!;
       // A whole number of spans per leg, so no pole ever stops in front of a board.
       const gap = end / Math.round(end / Math.max(600, W * 0.6));
       const first = Math.floor(s / gap) - 1;
-      ctx.strokeStyle = mood.stars ? "#05080f" : "rgba(35,42,42,.75)";
+      ctx.strokeStyle = dusk > 0.5 ? "#05080f" : "rgba(35,42,42,.75)";
       ctx.lineWidth = 1.5;
       for (let i = first; i < first + W / gap + 3; i++) {
         const x = i * gap - s + W * (W < 620 ? 0.03 : 0.455);
@@ -659,11 +755,18 @@ const last = trips.at(-1)!;
         ctx.fillRect(x - 24, H * 0.1 - 2, 48, 4);
       }
 
-      if (homeward) constellation(clamp((t - 0.5) / (HOMEWARD - 1.6)));
+      // In front of the wires too, so they don't strike the names out.
+      if (homeward) constellation(leg, day, 1, 1, 1, clamp((t - 0.6) / (HOMEWARD - 1.6)));
+      else if (begun && dusk > 0) constellation(leg, day, 1, dusk, 1);
+      if (!homeward && started) {
+        const risen = (t - RUN - DUSK - 0.3) / RISE;
+        newStar(leg, risen, peak);
+        newName(leg, clamp((risen - 0.75) * 4));
+      }
 
       if (mood.rain) {
         const slant = clamp((roll(leg, t + 0.05) - rolled) / 60) * 34;
-        ctx.strokeStyle = "rgba(232,241,243,.5)";
+        ctx.strokeStyle = `rgba(232,241,243,${0.5 - dusk * 0.35})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         for (let i = 0; i < 130; i++) {
