@@ -12,13 +12,11 @@ Browser tab icon, referenced by `<link rel="icon" type="image/x-icon" href="/fav
 ### `og-image.png` (1200×630)
 Social share image, referenced absolutely as `og:image` / `twitter:image` by `BaseLayout` (default from `SITE.ogImage`). **Still the old dark-template design** — TODO(jay): regenerate in the light theme (warm paper `#FAF8F5`, name in Satoshi 700, one mono line such as `SOFTWARE ENGINEER · AI SYSTEMS · INDIA`, a 4px rust rule, small avatar). Keep the filename so no code changes are needed.
 
+### `resume.pdf`
+Linked as `/resume.pdf` (`RESUME` in `src/lib/constants.ts`) from the hero meta rail and the contact card. To update it, replace the file and keep the name.
+
 ### `fonts/`
 Self-hosted Satoshi variable fonts. Details at the end of this file.
-
-## Expected but not yet present
-
-### `resume.pdf`
-Linked as `/resume.pdf` (`RESUME` in `src/lib/constants.ts`) from the hero meta rail and the contact card. Until the file is added those links 404. Drop the PDF here with exactly that name.
 
 ## Generated at build (not in this folder, but end up beside these in `dist/`)
 `sitemap-index.xml`, `sitemap-0.xml` (`@astrojs/sitemap`), `robots.txt` (`astro-robots-txt`, allows all and points at the sitemap), `rss.xml` (from `src/pages/rss.xml.js`).

@@ -68,7 +68,7 @@ All architectural decisions and their reasoning. Update it when a decision chang
 ## Folders
 | Folder | Purpose | Details |
 |---|---|---|
-| `public/` | Files copied verbatim to the site root: favicon, fonts, OG image (and, once added, `resume.pdf`) | `public.AGENT.md` (outside the folder, or it would be published) |
+| `public/` | Files copied verbatim to the site root: favicon, fonts, OG image, `resume.pdf` | `public.AGENT.md` (outside the folder, or it would be published) |
 | `scripts/` | `build-india-map.mjs`: regenerates `src/data/india-map.ts` (steps in its header). Not part of the build | — |
 | `src/` | All source | `src/AGENT.md` |
 

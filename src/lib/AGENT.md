@@ -14,7 +14,7 @@ export const SITE = {
   location: "India · IST",           // hero meta rail
 };
 export const EMAIL = "jayboricha707@gmail.com";
-export const RESUME = "/resume.pdf";  // file not yet in public/ — TODO(jay)
+export const RESUME = "/resume.pdf";  // public/resume.pdf
 export const LINKS = { github, linkedin, devto, petpooja };   // full URLs
 export const SOCIALS = [              // rendered in hero, footer, contact card, post author card
   { label: "GitHub",   href: LINKS.github,   icon: "ri:github-fill" },

@@ -189,7 +189,6 @@ Design intent of the current six: one entry per way a business actually wants to
 
 - `/about`: Petpooja start date; 2–4 specific experience bullets; model/API names and one measurable outcome for "In production".
 - Projects: everything is a placeholder until shipped (see §8).
-- `public/resume.pdf` is linked from the hero and contact card but not present.
 - Fonts to woff2; OG image regeneration; Netlify custom domain pointed at `jayboricha.com`.
 
 ---
