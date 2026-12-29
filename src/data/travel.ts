@@ -16,7 +16,7 @@ interface TripEntry {
   note?: string;
 }
 
-/** Where every string starts. Distances are measured from here. */
+/** Where every trip starts. Distances are measured from here. */
 export const HOME: { place: string; state: StateId; at: LatLng } = {
   place: "Ahmedabad",
   state: "GJ",

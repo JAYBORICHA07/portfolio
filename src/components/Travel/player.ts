@@ -1,7 +1,7 @@
 import { clamp, easeInOut, lerp } from "./canvas";
 
 /**
- * Clock for the drafts that play themselves. The picture is a pure function of
+ * Clock for the ride on /travel. The picture is a pure function of
  * `time`, so next, back and scrubbing just move `time`: skipping forward
  * fast-forwards through the journey between two places, going back rewinds it.
  *

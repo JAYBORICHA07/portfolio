@@ -79,7 +79,7 @@ Meta description is page-specific (passed to `BaseLayout`).
 - `blog/` → `blog/AGENT.md`
 
 ## `travel.astro` — `/travel`
-Sticky `KiteMap` + a scrolling list: Home → one step per trip (oldest first) → "So far". Trips come from `src/data/travel.ts`. With no trips it shows only the Home step.
+`WindowSeat` (full-bleed, one screen tall) then `WholeJourney`, both in `src/components/Travel/`, then the hill and map credits, which must stay. Trips come from `src/data/travel.ts`. `/travel/drafts*` redirects here.
 - Script: scroll position sets a 0–1 target per step; drawn values ease towards it and the loop stops once settled. Position is read against the space *below the pinned map* on small screens and below the header from `lg`.
 - Step heights and `scroll-margin-top` are tuned so a linked trip has landed and the next hasn't launched. Change them together.
 - The map credit at the bottom is required by its licence.

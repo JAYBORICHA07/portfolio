@@ -12,8 +12,13 @@ export default defineConfig({
   // Work section is hidden while it's under development
   redirects: {
     "/projects": "/",
+    // Shared while the travel page was being chosen
+    "/travel/drafts": "/travel",
+    "/travel/drafts/murmuration": "/travel",
+    "/travel/drafts/window-seat": "/travel",
+    "/travel/drafts/pop-up": "/travel",
   },
-  integrations: [sitemap({ filter: (page) => !page.includes("/travel/drafts") }), robotsTxt(), UnoCSS({ injectReset: true }), icon()],
+  integrations: [sitemap(), robotsTxt(), UnoCSS({ injectReset: true }), icon()],
   markdown: {
     remarkPlugins: [remarkReadingTime],
     shikiConfig: {

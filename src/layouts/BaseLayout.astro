@@ -9,11 +9,9 @@ interface Props {
   description?: string;
   image?: string;
   type?: "website" | "article";
-  /** Keep the page out of search results. */
-  noindex?: boolean;
 }
 
-const { title, description = SITE.description, image = SITE.ogImage, type = "website", noindex = false } = Astro.props;
+const { title, description = SITE.description, image = SITE.ogImage, type = "website" } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
 const ogImage = new URL(image, Astro.site ?? SITE.url);
 ---
@@ -43,7 +41,6 @@ const ogImage = new URL(image, Astro.site ?? SITE.url);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="alternate" type="application/rss+xml" title={`${SITE.name} — Writing`} href="/rss.xml" />
     <meta name="generator" content={Astro.generator} />

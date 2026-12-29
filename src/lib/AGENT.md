@@ -44,6 +44,3 @@ The file used to be named ` remark-reading-time.mjs` with a leading space (and i
 
 ## `india-projection.ts`
 `project([lat, lng])` → `[x, y]` on the India map (Lambert conformal conic). The map paths were generated through it, so changing a constant means regenerating `src/data/india-map.ts`.
-
-## `kite.ts`
-`flight(home, place, lean, t, scale)` → SVG `d` for the string and `transform` for the kite at progress `t` (0–1). Used by the server render and the scroll script, so both agree. Also holds the two kite sizes.

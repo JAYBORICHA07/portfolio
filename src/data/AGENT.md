@@ -57,8 +57,8 @@ Design intent: one entry per way a business actually wants to use an LLM — doc
 No markdown body per project, ordering would need an extra field and a sort in each consumer, the featured subset is a synchronous filter, and `ImageMetadata` typing works directly with imports. The shape is deliberately collection-compatible if `/projects/<slug>` detail pages are ever wanted.
 
 ## `travel.ts`
-Trips for `/travel`. **To add one**, append to `entries`: `place`, `state` (two-letter code from `india-map.ts`), `at` (`[lat, lng]`, as Google Maps copies it), `when` (`"YYYY-MM"`), optional `note`. Order doesn't matter; they sort by date.
-- `HOME` is where strings start and distances are measured from (Ahmedabad).
+Trips for `/travel`. **To add one**, append to `entries`: `place`, `state` (two-letter code from `india-map.ts`), `at` (`[lat, lng]`, as Google Maps copies it), `when` (`"YYYY-MM"`), optional `short` name for tight spots, optional `note`. They sort by date; trips in the same month keep the order written. A new place also needs a landmark, hills and weather in `src/components/Travel/` (ARCHITECTURE.md, Travel).
+- `HOME` is where trips start and distances are measured from (Ahmedabad).
 - Exports `trips` with `slug`, `km` and running totals already worked out. State totals include home.
 
 ## `india-map.ts`

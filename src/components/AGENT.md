@@ -82,5 +82,8 @@ See `Blog/AGENT.md` — `PostRow.astro`, the blog index row.
 ## Deleted in the revamp (do not resurrect)
 `IntroCard`, `AboutMe`, `ContactsCard`, `Now`, `TimeZoneCard`, `Card/index` + `Card/Content`, `Button`, `Pulse`, `Span`, `Project/ProjectCard`, `Tooltip/` (Solid), `Globe.tsx`, `MyStack`, `playground/` (Rive + GSAP/Lenis Svelte). Their responsibilities are covered by the components above; `Pulse` became `.status-dot` CSS.
 
-## `KiteMap.astro`
-The SVG on `/travel`: states, strings, the spool at home, and one kite per trip (four paper patterns, cycled). Props: `trips`. Renders every kite at rest; the script in `pages/travel.astro` finds parts by `data-*` attributes and animates them. `aria-hidden`, since the trip list says the same thing; kites are mouse-only links to `#<trip-slug>`. Where trips are close together, later kites lean aside (`leans()` in `lib/kite.ts`) so they don't stack; tail tips stay on the true location.
+## `Travel/`
+Everything on `/travel`. How it fits together and how to add a place: ARCHITECTURE.md, "Travel".
+- `WindowSeat.astro`: the ride. Markup and CSS are the carriage; the script draws the view on a canvas as a pure function of time.
+- `WholeJourney.astro`: the summary below it (coach, map, totals). Static HTML.
+- `player.ts` clock and controls, `art.ts` landmarks and station boards, `moods.ts` weather and light, `terrain.ts` hill heights, `labels.ts` keeps names apart, `canvas.ts` helpers.

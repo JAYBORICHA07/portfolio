@@ -1,5 +1,5 @@
 /**
- * Landmark silhouettes shared by the murmuration, window-seat and pop-up drafts.
+ * Landmark silhouettes for /travel, used in the window and on the coach.
  * Each is drawn in a 600 × 300 box standing on y = 300. Shapes paint in order.
  */
 export type Tone = "ink" | "accent" | "paper";
