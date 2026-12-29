@@ -1,4 +1,6 @@
-# AGENT.md — `src/pages/projects/`
+# _AGENT.md — `src/pages/projects/`
+
+> Named `_AGENT.md` (underscore) on purpose: Astro publishes any other `.md` under `src/pages/` as a page.
 
 ## `index.astro` (24 lines) — `/projects`
 - Frontmatter: imports `BaseLayout`, `ProjectRow`, `projects` (the full array from `../../data/projects`), `SITE`.

@@ -68,7 +68,7 @@ All architectural decisions and their reasoning. Update it when a decision chang
 ## Folders
 | Folder | Purpose | Details |
 |---|---|---|
-| `public/` | Files copied verbatim to the site root: favicon, fonts, OG image (and, once added, `resume.pdf`) | `public/AGENT.md` |
+| `public/` | Files copied verbatim to the site root: favicon, fonts, OG image (and, once added, `resume.pdf`) | `public.AGENT.md` (outside the folder, or it would be published) |
 | `scripts/` | `build-india-map.mjs`: regenerates `src/data/india-map.ts` (steps in its header). Not part of the build | — |
 | `src/` | All source | `src/AGENT.md` |
 
@@ -79,4 +79,5 @@ All architectural decisions and their reasoning. Update it when a decision chang
 4. **Motion budget.** Reuse the existing patterns (`.reveal`, `.draw-underline`, `btn*`, `link-row`). Nothing over 600 ms, nothing on page load except the hero being visible.
 5. **Type scale.** Use `text-display/title/section/sub/lead/body/small/label/meta`; don't add ad-hoc `text-[…]` sizes unless it's a one-off in a cover or illustration.
 6. **Verify.** `pnpm build` must exit 0. Then check every route in `pnpm dev`.
-7. Keep every `AGENT.md` current when you add, remove, or materially change a file in its folder.
+7. Never put notes in `public/`, or in `src/pages/` without a leading underscore: both get published.
+8. Keep every `AGENT.md` current when you add, remove, or materially change a file in its folder.

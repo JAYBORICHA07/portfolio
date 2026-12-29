@@ -1,4 +1,6 @@
-# AGENT.md — `src/pages/`
+# _AGENT.md — `src/pages/`
+
+> Named `_AGENT.md` (underscore) on purpose: Astro publishes any other `.md` under `src/pages/` as a page.
 
 File-based routes. Every page wraps itself in `../layouts/BaseLayout.astro` (which provides head/meta, header, footer, theme, and the scroll-reveal script) except blog posts, which use `PostLayout` (itself built on `BaseLayout`). All pages are prerendered (`output: "static"`).
 
@@ -75,8 +77,8 @@ Meta description is page-specific (passed to `BaseLayout`).
 - Requires `site` in `astro.config.mjs` — without it `@astrojs/rss` throws and the route 500s (that was the state before the revamp).
 
 ## Subfolders
-- `projects/` → `projects/AGENT.md`
-- `blog/` → `blog/AGENT.md`
+- `projects/` → `projects/_AGENT.md`
+- `blog/` → `blog/_AGENT.md`
 
 ## `travel.astro` — `/travel`
 `WindowSeat` (full-bleed, one screen tall) then `WholeJourney`, both in `src/components/Travel/`, then the hill and map credits, which must stay. Trips come from `src/data/travel.ts`. `/travel/drafts*` redirects here.

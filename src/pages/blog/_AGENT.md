@@ -1,4 +1,6 @@
-# AGENT.md — `src/pages/blog/`
+# _AGENT.md — `src/pages/blog/`
+
+> Named `_AGENT.md` (underscore) on purpose: Astro publishes any other `.md` under `src/pages/` as a page.
 
 Blog routes: the index and the dynamic post page.
 

@@ -22,7 +22,7 @@ Type references only. Stale declarations for Contentful env vars and `*.riv` mod
 | `icons/` | Empty (`.gitkeep`) — exists only to silence astro-icon | `icons/AGENT.md` |
 | `layouts/` | `BaseLayout.astro` (HTML shell) and `PostLayout.astro` (blog post) | `layouts/AGENT.md` |
 | `lib/` | `constants.ts`, `helpers.ts`, `remark-reading-time.mjs` | `lib/AGENT.md` |
-| `pages/` | Routes: `/`, `/about`, `/projects`, `/blog`, `/blog/[slug]`, `/rss.xml` | `pages/AGENT.md` |
+| `pages/` | Routes: `/`, `/about`, `/projects`, `/blog`, `/blog/[slug]`, `/rss.xml` | `pages/_AGENT.md` (underscore: Astro would publish it otherwise) |
 | `styles/` | `global.css` — tokens, fonts, base, pseudo-element components, prose/Shiki bridges, reduced motion | `styles/AGENT.md` |
 
 ## Data flow at a glance
