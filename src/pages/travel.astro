@@ -1,0 +1,303 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import KiteMap from "../components/KiteMap.astro";
+import { INDIA } from "../data/india-map";
+import { HOME, stateName, trips } from "../data/travel";
+import { SITE } from "../lib/constants";
+
+const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
+const month = (when: string) =>
+  new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
+const last = trips.at(-1);
+const totalKm = last?.totalKm ?? 0;
+const totalStates = last?.totalStates ?? 1;
+const left = INDIA.length - totalStates;
+---
+
+<BaseLayout
+  title={`Travel · ${SITE.name}`}
+  description="Where Jay Boricha has travelled in India, drawn as kites flown from Gujarat: one kite per trip, on a string as long as the distance."
+>
+  <div class="container-page pt-10 md:pt-16">
+    <h1 class="text-title font-700 text-fg">Travel</h1>
+    <p class="mt-4 max-w-text text-lead text-muted">
+      I'm from Gujarat, where the sky fills with kites every January. So that's how I keep my map of India: one kite
+      per trip, flown from home, on a string as long as the distance.
+    </p>
+
+    <div class="travel mt-8 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14" data-travel>
+      <div class="travel-stage" data-stage>
+        <div class="relative h-full">
+          <KiteMap trips={trips} />
+          <dl class="absolute right-0 top-0 text-right lg:top-8" aria-hidden="true">
+            <dt class="label-mono">String out</dt>
+            <dd class="tabular mt-0.5 text-sub font-600 text-fg lg:text-section" data-out-km>{km(totalKm)}</dd>
+            <dd class="font-mono text-[11px] leading-tight text-subtle tabular-nums lg:mt-1 lg:text-meta">
+              <span class="text-fg" data-out-states>{totalStates}</span> of {INDIA.length}
+              <span class="block lg:inline">states & UTs</span>
+            </dd>
+          </dl>
+        </div>
+      </div>
+
+      <ol class="travel-steps">
+        <li class="travel-step" data-step data-km={km(0)} data-states="1">
+          <p class="text-meta-mono">Home</p>
+          <h2 class="mt-1 text-section font-650">{HOME.place}</h2>
+          <p class="mt-1 text-body text-muted">{stateName(HOME.state)}</p>
+          <p class="mt-3 text-body text-muted">
+            {trips.length > 0 ? "Every string starts here. Scroll to let it out." : "Every string starts here. The first kite goes up soon."}
+          </p>
+        </li>
+
+        {
+          trips.map((trip) => (
+            <li
+              id={trip.slug}
+              class="travel-step"
+              data-step
+              data-km={km(trip.totalKm)}
+              data-states={trip.totalStates}
+            >
+              <p class="text-meta-mono">
+                <time datetime={trip.when}>{month(trip.when)}</time>
+              </p>
+              <h2 class="mt-1 text-section font-650">{trip.place}</h2>
+              <p class="mt-1 text-body text-muted">{stateName(trip.state)}</p>
+              {trip.note && <p class="mt-3 text-body text-muted">{trip.note}</p>}
+              <p class="text-meta-mono mt-4">{km(trip.km)} as the kite flies</p>
+            </li>
+          ))
+        }
+
+        {
+          last && (
+            <li class="travel-step" data-step data-km={km(totalKm)} data-states={totalStates}>
+              <p class="text-meta-mono">So far</p>
+              <h2 class="mt-1 text-section font-650">
+                {trips.length} {trips.length === 1 ? "kite" : "kites"} up
+              </h2>
+              <p class="mt-3 text-body text-muted">
+                {km(totalKm)} of string across {totalStates} states and territories, home included.
+                {left > 0 ? ` ${left} still to reach, and plenty left on the spool.` : " That's all of them."}
+              </p>
+            </li>
+          )
+        }
+      </ol>
+    </div>
+
+    <p class="text-meta-mono mt-10">
+      Map: <a href="https://github.com/datameet/maps" target="_blank" rel="noopener noreferrer" class="underline underline-offset-3 @hover:text-fg">DataMeet</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline underline-offset-3 @hover:text-fg">CC BY 4.0</a>, simplified.
+      Distances are straight lines, one way.
+    </p>
+  </div>
+</BaseLayout>
+
+<style>
+  /* Small screens: the map pins under the header and trips scroll beneath it. */
+  .travel {
+    --stage: 46svh;
+    --head: 4rem;
+  }
+  .travel-stage {
+    position: sticky;
+    top: var(--head);
+    z-index: 10;
+    height: var(--stage);
+    margin-inline: -1.25rem;
+    padding: 0.5rem 1.25rem 0.75rem;
+    background: rgb(var(--c-canvas));
+    border-bottom: 1px solid rgb(var(--c-line));
+  }
+  .travel-steps {
+    padding-top: 2.5rem;
+  }
+
+  .travel-step {
+    position: relative;
+    min-height: 46svh;
+    padding: 0 0 3rem 1.75rem;
+    border-left: 1px solid rgb(var(--c-line-strong));
+    scroll-margin-top: calc(var(--head) + var(--stage) + 2rem);
+  }
+  .travel-step:last-child {
+    border-left-color: transparent;
+  }
+  /* A knot on the string for each stop. */
+  .travel-step::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 0.3rem;
+    width: 11px;
+    height: 11px;
+    border: 1px solid rgb(var(--c-line-strong));
+    background: rgb(var(--c-canvas));
+    transform: rotate(45deg);
+    transition:
+      background-color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out);
+  }
+  .travel-step.is-active::before {
+    border-color: rgb(var(--c-accent));
+    background: rgb(var(--c-accent));
+  }
+
+  @media (min-width: 640px) {
+    .travel-stage {
+      margin-inline: -2rem;
+      padding-inline: 2rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .travel {
+      --head: 4.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .travel {
+      --stage: calc(100svh - var(--head) - 2rem);
+    }
+    .travel-stage {
+      max-height: 720px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .travel-steps {
+      padding-top: 22svh;
+    }
+    .travel-step {
+      min-height: 66svh;
+      scroll-margin-top: 30svh;
+    }
+  }
+
+  :global(html:has([data-travel])) {
+    scroll-behavior: smooth;
+  }
+</style>
+
+<script>
+  import { flight, KITE_ACTIVE, KITE_REST } from "../lib/kite";
+  import type { Point } from "../lib/india-projection";
+
+  const root = document.querySelector<HTMLElement>("[data-travel]")!;
+  const stage = root.querySelector<HTMLElement>("[data-stage]")!;
+  const map = root.querySelector<SVGSVGElement>(".kite-map")!;
+  const firki = root.querySelector<SVGGElement>("[data-firki]")!;
+  const outKm = root.querySelector<HTMLElement>("[data-out-km]")!;
+  const outStates = root.querySelector<HTMLElement>("[data-out-states]")!;
+  const steps = [...root.querySelectorAll<HTMLElement>("[data-step]")];
+  const land = new Map([...map.querySelectorAll<SVGPathElement>("path[data-state]")].map((p) => [p.dataset.state!, p]));
+  const strings = [...map.querySelectorAll<SVGPathElement>("[data-string]")];
+
+  const point = (s: string) => s.split(",").map(Number) as unknown as Point;
+  const home = point(map.dataset.home!);
+  const kites = [...map.querySelectorAll<SVGAElement>("[data-kite]")].map((el, i) => {
+    const place = point(el.dataset.place!);
+    return {
+      el,
+      place,
+      lean: Number(el.dataset.lean),
+      body: el.querySelector<SVGGElement>("[data-body]")!,
+      string: strings[i],
+      state: el.dataset.state!,
+      length: Math.hypot(place[0] - home[0], place[1] - home[1]),
+    };
+  });
+
+  const IN_HAND = 0.16; // the first kite hovers over home until you scroll
+  const wide = window.matchMedia("(min-width: 1024px)");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+  // One value per step after home: each trip, then the closing "so far" step.
+  const target = steps.slice(1).map(() => 0);
+  const shown = target.map(() => 0);
+  let active = -1;
+
+  /** Read scroll position into `target`, and mark the step being read. */
+  function measure() {
+    const top = wide.matches ? 72 : stage.getBoundingClientRect().bottom;
+    const room = window.innerHeight - top;
+    let current = 0;
+    steps.forEach((step, i) => {
+      const y = step.getBoundingClientRect().top - top;
+      if (i > 0) target[i - 1] = reduced.matches ? 1 : clamp((room * 0.9 - y) / (room * 0.45));
+      if (y < room * 0.6) current = i;
+    });
+    if (current === active) return;
+    active = current;
+    steps.forEach((s, i) => s.classList.toggle("is-active", i === active));
+    // With reduced motion every kite is already up, so the totals stay put.
+    const count = reduced.matches ? steps.length - 1 : active;
+    outKm.textContent = steps[count].dataset.km!;
+    outStates.textContent = steps[count].dataset.states!;
+    kites.forEach((k, i) => {
+      k.string.classList.toggle("is-active", i === active - 1);
+    });
+  }
+
+  function draw() {
+    let turned = 0;
+    const visited = new Set<string>();
+    kites.forEach((k, i) => {
+      const t = i === 0 ? Math.max(IN_HAND, shown[0]) : shown[i];
+      const up = t > 0.005;
+      const size = (0.6 + 0.4 * t) * (KITE_ACTIVE + (KITE_REST - KITE_ACTIVE) * shown[i + 1]);
+      const f = flight(home, k.place, k.lean, t, size);
+      k.body.setAttribute("transform", f.kite);
+      k.string.setAttribute("d", f.string);
+      k.el.style.visibility = k.string.style.visibility = up ? "visible" : "hidden";
+      k.el.classList.toggle("is-landed", i === active - 1 && t > 0.9);
+      turned += t * k.length;
+      if (t > 0.75) visited.add(k.state);
+    });
+    firki.setAttribute("transform", `rotate(${(turned * 3).toFixed(1)})`);
+    const here = kites[active - 1]?.state;
+    land.forEach((path, id) => {
+      path.classList.toggle("is-visited", visited.has(id));
+      path.classList.toggle("is-active", id === here && visited.has(id));
+    });
+  }
+
+  // Ease the drawn values towards the scroll position, then stop until the next scroll.
+  let frame = 0;
+  let before = 0;
+  function tick(now: number) {
+    const blend = 1 - Math.exp(-Math.min(64, now - before) / 90);
+    before = now;
+    let moving = false;
+    target.forEach((to, i) => {
+      const gap = to - shown[i];
+      if (Math.abs(gap) < 0.002) shown[i] = to;
+      else {
+        shown[i] += gap * blend;
+        moving = true;
+      }
+    });
+    draw();
+    frame = moving ? requestAnimationFrame(tick) : 0;
+  }
+  function wake() {
+    measure();
+    if (frame) return;
+    before = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+
+  // First paint matches the scroll position (reloads, #links) with no fly-in.
+  measure();
+  target.forEach((to, i) => (shown[i] = to));
+  draw();
+  map.classList.add("is-ready");
+
+  window.addEventListener("scroll", wake, { passive: true });
+  window.addEventListener("resize", wake);
+  reduced.addEventListener("change", wake);
+</script>

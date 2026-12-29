@@ -31,6 +31,7 @@ The site has one job: make a hiring manager at a **product company** or a **serv
 | `/` | `src/pages/index.astro` | Hero → "What I do" (3 blocks) → Selected work (3 featured projects) → Contact card |
 | `/about` | `src/pages/about.astro` | Lead → portrait → Bio → Expertise (AI systems / Payments & systems / Stack) → How I build with AI → Experience → Outside work → Contact |
 | `/projects` | `src/pages/projects/index.astro` | All six projects, full variant (description + year + status) |
+| `/travel` | `src/pages/travel.astro` | Map of India with one kite per trip, flown from Gujarat as you scroll the trip list |
 | `/blog` | `src/pages/blog/index.astro` | Post rows with excerpt, date, reading time; dev.to link |
 | `/blog/<slug>` | `src/pages/blog/[...slug].astro` → `PostLayout` | Post with reading-progress bar, prose, author card, prev/next |
 | `/rss.xml` | `src/pages/rss.xml.js` | RSS feed (prerendered) |
@@ -105,6 +106,7 @@ Subtle, feedback-only. Defined once as easing tokens (`--ease-standard`, `--ease
 | Header bottom hairline fades in once `scrollY > 8` | `Header.astro` + `.site-header.is-scrolled` |
 | Scroll reveal: opacity + **8px** settle, 420 ms, once, section containers only, ≤3 staggered children at 60 ms; hero never reveals | `.reveal` + IntersectionObserver in `BaseLayout` (`threshold: 0, rootMargin: -40px`) |
 | Reading-progress bar (posts): 2px accent, `scaleX` in rAF, no transition | `ReadingProgress.astro` |
+| Kites on `/travel`: position tracks scroll with a ~90 ms ease, so the reader flies them. Resting kites sway ±3.5° | `KiteMap.astro` + script in `pages/travel.astro` |
 | Status dot ring pulse 2400 ms | `.status-dot::after` |
 
 `prefers-reduced-motion: reduce` zeroes every animation/transition globally **and** explicitly: the reveal observer is skipped in JS (elements render visible), the status-dot ring is removed, focus rings and the "Copied" state are kept because they are information, not decoration. Hover effects are gated behind `@media (hover: hover) and (pointer: fine)` (UnoCSS `@hover:` variant, or explicit media queries in CSS) so touch devices never get stuck hover states.
@@ -147,6 +149,12 @@ Design intent of the current six: one entry per way a business actually wants to
 `ProjectRow.astro` renders one row in `compact` (homepage) or `full` (projects page) variant. With no `image` it renders a **typographic cover** (tag + big index on a dotted grid) — no fake screenshots. With no links it prints "Links land when it ships." Status other than `live` is shown in the meta line.
 
 **Shipping a project:** add `repo`/`demo`, put a screenshot in `src/assets/projects/`, import it and set `image`/`imageAlt`, flip `status` to `"live"`. The row switches layout automatically.
+
+### Travel
+`/travel` draws each trip as a kite flown from Gujarat, because kites (Uttarayan) are the one image that is specific to where Jay is from; pins on a map are not. Decisions:
+- **Distances are computed**, never typed: great-circle from `HOME`, labelled "as the kite flies". No other numbers about a trip.
+- **The map follows Survey of India boundaries** (28 states + 8 UTs, "Keralam" since 25 Aug 2026). Source is DataMeet, CC BY 4.0, so the credit line on the page must stay.
+- **Server-rendered finished.** Without JS or with reduced motion, every kite is already up.
 
 ---
 

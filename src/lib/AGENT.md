@@ -41,3 +41,9 @@ Remark plugin registered in `astro.config.mjs` (`markdown.remarkPlugins`). Uses 
 **Important:** values written this way surface only through `remarkPluginFrontmatter` returned by `await entry.render()` — they are *not* on `entry.data`. Both `pages/blog/index.astro` and `pages/blog/[...slug].astro` call `render()` for this reason.
 
 The file used to be named ` remark-reading-time.mjs` with a leading space (and imported that way); it was renamed on 2026-09-10.
+
+## `india-projection.ts`
+`project([lat, lng])` → `[x, y]` on the India map (Lambert conformal conic). The map paths were generated through it, so changing a constant means regenerating `src/data/india-map.ts`.
+
+## `kite.ts`
+`flight(home, place, lean, t, scale)` → SVG `d` for the string and `transform` for the kite at progress `t` (0–1). Used by the server render and the scroll script, so both agree. Also holds the two kite sizes.

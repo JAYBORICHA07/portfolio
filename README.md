@@ -19,6 +19,7 @@ pnpm check      # astro type-check
 | Site name, URL, email, socials, nav | `src/lib/constants.ts` |
 | Projects (order = display order; `featured` → homepage) | `src/data/projects.ts` |
 | Project screenshots | `src/assets/projects/` (optimized by `<Image>` at build) |
+| Trips on `/travel` (one entry = one kite) | `src/data/travel.ts` |
 | Blog posts | `src/content/blog/*.md` (frontmatter schema in `src/content/config.ts`) |
 | Colors / tokens (light + dark) | `src/styles/global.css` (`--c-*` RGB triplets) |
 | Utilities, type scale, shortcuts | `uno.config.ts` |

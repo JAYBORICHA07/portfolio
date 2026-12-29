@@ -69,6 +69,7 @@ All architectural decisions and their reasoning. Update it when a decision chang
 | Folder | Purpose | Details |
 |---|---|---|
 | `public/` | Files copied verbatim to the site root: favicon, fonts, OG image (and, once added, `resume.pdf`) | `public/AGENT.md` |
+| `scripts/` | `build-india-map.mjs`: regenerates `src/data/india-map.ts` (steps in its header). Not part of the build | — |
 | `src/` | All source | `src/AGENT.md` |
 
 ## Conventions for anyone (human or agent) editing this repo

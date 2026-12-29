@@ -7,6 +7,7 @@ File-based routes. Every page wraps itself in `../layouts/BaseLayout.astro` (whi
 | `index.astro` | `/` | BaseLayout |
 | `about.astro` | `/about` | BaseLayout |
 | `projects/index.astro` | `/projects` | BaseLayout |
+| `travel.astro` | `/travel` | BaseLayout |
 | `blog/index.astro` | `/blog` | BaseLayout |
 | `blog/[...slug].astro` | `/blog/<slug>` | PostLayout |
 | `rss.xml.js` | `/rss.xml` | — (endpoint) |
@@ -76,3 +77,9 @@ Meta description is page-specific (passed to `BaseLayout`).
 ## Subfolders
 - `projects/` → `projects/AGENT.md`
 - `blog/` → `blog/AGENT.md`
+
+## `travel.astro` — `/travel`
+Sticky `KiteMap` + a scrolling list: Home → one step per trip (oldest first) → "So far". Trips come from `src/data/travel.ts`. With no trips it shows only the Home step.
+- Script: scroll position sets a 0–1 target per step; drawn values ease towards it and the loop stops once settled. Position is read against the space *below the pinned map* on small screens and below the header from `lg`.
+- Step heights and `scroll-margin-top` are tuned so a linked trip has landed and the next hasn't launched. Change them together.
+- The map credit at the bottom is required by its licence.
