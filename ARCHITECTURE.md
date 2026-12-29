@@ -31,7 +31,7 @@ The site has one job: make a hiring manager at a **product company** or a **serv
 | `/` | `src/pages/index.astro` | Hero → "What I do" (3 blocks) → Selected work (3 featured projects) → Contact card |
 | `/about` | `src/pages/about.astro` | Lead → portrait → Bio → Expertise (AI systems / Payments & systems / Stack) → How I build with AI → Experience → Outside work → Contact |
 | `/projects` | `src/pages/projects/index.astro` | All six projects, full variant (description + year + status) |
-| `/travel` | `src/pages/travel.astro` | Map of India with one kite per trip, flown from Gujarat as you scroll the trip list |
+| `/travel` | `src/pages/travel.astro` | Map of India with one kite per place, flown from Gujarat as you scroll the trip list |
 | `/blog` | `src/pages/blog/index.astro` | Post rows with excerpt, date, reading time; dev.to link |
 | `/blog/<slug>` | `src/pages/blog/[...slug].astro` → `PostLayout` | Post with reading-progress bar, prose, author card, prev/next |
 | `/rss.xml` | `src/pages/rss.xml.js` | RSS feed (prerendered) |
@@ -158,7 +158,10 @@ Design intent of the current six: one entry per way a business actually wants to
 
 ---
 
-**Drafts being compared** (`src/travel-drafts/`, route `src/pages/travel/drafts/[...draft].astro`): One line (scroll), Murmuration and Window seat (press Begin, plays itself), Pop-up map (tap and drag). They are live but unlisted at `/travel/drafts`: nothing links there, the pages are `noindex`, and the sitemap skips them. When one is chosen, move it into `travel.astro` and delete the rest. One line uses Copernicus DEM elevations via Open-Meteo; keep that credit if it ships.
+**Drafts being compared** (`src/travel-drafts/`, route `src/pages/travel/drafts/[...draft].astro`): Murmuration and Window seat (press Begin, they play themselves), Pop-up map (tap and drag). They are live but unlisted at `/travel/drafts`: nothing links there, the pages are `noindex`, and the sitemap skips them. When one is chosen, move it into `travel.astro` and delete the rest.
+- **`player.ts` runs the self-playing ones.** The picture is a pure function of time, so Next fast-forwards, Back rewinds, and dragging the progress bar scrubs. Arrow keys, space, swipes and a 1×/1.5×/2× button go through it too.
+- **A new place needs** an entry in `src/data/travel.ts`, a landmark and station board in `art.ts`, 100 elevations in `terrain.ts`, and a mood in `WindowSeat.astro`, all keyed by the trip's slug.
+- **Credits:** Window seat uses Copernicus DEM elevations via Open-Meteo; keep that line if it ships.
 
 ## 9. SEO / meta
 

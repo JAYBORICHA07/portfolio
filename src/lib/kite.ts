@@ -13,25 +13,37 @@ export const KITE_REST = 0.9;
 
 /**
  * Resting tilt in degrees for each kite. Normally a slight lean away from home;
- * where places are close together, later kites lean over until they clear the
- * earlier ones. Tail tips never move, so every kite still marks its true place.
+ * where places are close together, kites lean over until they clear each other.
+ * Tail tips never move, so every kite still marks its true place.
  */
 export function leans(home: Point, places: Point[]): number[] {
   const reach = BRIDLE * KITE_REST;
-  const centres: Point[] = [];
-  return places.map(([x, y]) => {
-    const natural = Math.max(-12, Math.min(12, (x - home[0]) / 14));
-    let best = { lean: natural, gap: -1, centre: [x, y] as Point };
-    for (const lean of [natural, -45, 45, -70, 70, -95, 95]) {
-      const rad = (lean * Math.PI) / 180;
-      const centre: Point = [x + Math.sin(rad) * reach, y - Math.cos(rad) * reach];
-      const gap = Math.min(Infinity, ...centres.map((c) => Math.hypot(c[0] - centre[0], c[1] - centre[1])));
-      if (gap > best.gap) best = { lean, gap, centre };
-      if (gap >= 27) break;
-    }
-    centres.push(best.centre);
-    return best.lean;
-  });
+  const centre = ([x, y]: Point, lean: number): Point => {
+    const rad = (lean * Math.PI) / 180;
+    return [x + Math.sin(rad) * reach, y - Math.cos(rad) * reach];
+  };
+  const natural = places.map(([x]) => Math.max(-12, Math.min(12, (x - home[0]) / 14)));
+  const chosen = [...natural];
+  const room = (i: number, lean: number) => {
+    const c = centre(places[i], lean);
+    return Math.min(
+      Infinity,
+      ...places.map((p, k) => {
+        if (k === i) return Infinity;
+        const o = centre(p, chosen[k]);
+        return Math.hypot(c[0] - o[0], c[1] - o[1]);
+      }),
+    );
+  };
+  // A few rounds, because moving one kite can free or crowd another.
+  for (let round = 0; round < 4; round++)
+    places.forEach((_, i) => {
+      if (room(i, chosen[i]) >= 27) return;
+      const options = [natural[i], -45, 45, -70, 70, -95, 95];
+      const free = options.find((lean) => room(i, lean) >= 27);
+      chosen[i] = free ?? options.reduce((a, b) => (room(i, b) > room(i, a) ? b : a));
+    });
+  return chosen;
 }
 
 export function flight(home: Point, place: Point, lean: number, t: number, scale = 1) {

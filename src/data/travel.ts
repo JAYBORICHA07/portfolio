@@ -4,6 +4,8 @@ import type { LatLng } from "../lib/india-projection";
 interface TripEntry {
   /** Town or place, as it should read on the page. */
   place: string;
+  /** For tight spots, if `place` is long. */
+  short?: string;
   /** Two-letter state/UT code. The full list is in ./india-map.ts. */
   state: StateId;
   /** [latitude, longitude]: right-click the place in Google Maps and paste. */
@@ -21,13 +23,17 @@ export const HOME: { place: string; state: StateId; at: LatLng } = {
   at: [23.0225, 72.5714],
 };
 
-// Order doesn't matter; trips sort by date.
+// Trips sort by date; within one month they keep the order written here.
 const entries: TripEntry[] = [
-  { place: "Imagicaa, Khopoli", state: "MH", at: [18.768, 73.279], when: "2024-04" },
+  { place: "Imagicaa, Khopoli", short: "Imagicaa", state: "MH", at: [18.768, 73.279], when: "2024-04" },
   { place: "Manali", state: "HP", at: [32.2432, 77.1892], when: "2024-11" },
-  { place: "Mumbai & Matheran", state: "MH", at: [19.076, 72.8777], when: "2025-07" },
+  { place: "Mumbai & Matheran", short: "Mumbai", state: "MH", at: [19.076, 72.8777], when: "2025-07" },
   { place: "Udaipur", state: "RJ", at: [24.5854, 73.7125], when: "2026-02" },
   { place: "Mount Abu", state: "RJ", at: [24.5926, 72.7156], when: "2026-08" },
+  { place: "Red Fort, Delhi", short: "Delhi", state: "DL", at: [28.6561, 77.2408], when: "2026-12" },
+  { place: "Rishikesh", state: "UK", at: [30.1087, 78.2916], when: "2026-12" },
+  // Placed at Hanuman Chatti, where the trek starts; the summit isn't on public maps.
+  { place: "Gulabi Kantha", short: "Gulabi", state: "UK", at: [30.9312, 78.3996], when: "2026-12", note: "A trek above the Yamuna valley." },
 ];
 
 /** Great-circle distance in km. */
@@ -41,6 +47,11 @@ function distance([lat1, lng1]: LatLng, [lat2, lng2]: LatLng): number {
 
 export function stateName(id: StateId): string {
   return INDIA.find((s) => s.id === id)!.name;
+}
+
+/** "Eight", for headings. Falls back to digits past twelve. */
+export function countWord(n: number): string {
+  return ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"][n] ?? String(n);
 }
 
 export interface Trip extends TripEntry {

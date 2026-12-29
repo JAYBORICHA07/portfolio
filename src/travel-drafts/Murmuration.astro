@@ -1,5 +1,6 @@
 ---
-import { stateName, trips } from "../data/travel";
+import { countWord, HOME, stateName, trips } from "../data/travel";
+import Controls from "./Controls.astro";
 const km = (n: number) => `${n.toLocaleString("en-IN")} km`;
 const month = (when: string) =>
   new Date(`${when}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -7,11 +8,12 @@ const last = trips.at(-1)!;
 ---
 
 <section class="mu" data-murmuration data-state="idle">
-  <canvas class="mu-canvas" aria-hidden="true"></canvas>
+  <canvas class="mu-canvas" data-swipe aria-hidden="true"></canvas>
 
   <div class="mu-intro container-page">
-    <h1 class="max-w-[11ch] text-title font-700">Five trips from Ahmedabad</h1>
+    <h1 class="mu-title text-title font-700">{countWord(trips.length)} places from {HOME.place}</h1>
     <button type="button" class="btn-primary mt-5" data-begin>Begin journey</button>
+    <p class="mu-hint mt-4 text-small text-muted">Or pick a place on the map.</p>
   </div>
 
   <ol class="mu-notes container-page">
@@ -25,17 +27,20 @@ const last = trips.at(-1)!;
       ))
     }
     <li data-note>
-      <h2 class="text-title font-700">{km(last.totalKm)}, {last.totalStates} states</h2>
+      <h2 class="mu-title text-title font-700">{countWord(trips.length)} places so far</h2>
+      <p class="mu-hint mt-2 text-body text-muted">{last.totalStates} states and territories, home included.</p>
       <button type="button" class="btn-ghost mt-4" data-begin>Fly it again</button>
     </li>
   </ol>
 
   <div class="mu-bar container-page">
-    <button type="button" class="mu-pause" data-pause aria-pressed="false">
-      <span class="when-playing">Pause</span><span class="when-paused">Play</span>
-    </button>
+    <Controls>
+      <button type="button" class="mu-pause" data-pause aria-pressed="false">
+        <span class="when-playing">Pause</span><span class="when-paused">Play</span>
+      </button>
+    </Controls>
     <div class="jp-chapters">
-      {trips.map((t, i) => <button type="button" data-chapter={i}>{t.place}</button>)}
+      {trips.map((t, i) => <button type="button" data-chapter={i}>{t.short ?? t.place}</button>)}
     </div>
   </div>
 </section>
@@ -96,13 +101,34 @@ const last = trips.at(-1)!;
     transition: opacity 300ms var(--ease-out);
   }
   .mu-pause {
-    flex: none;
     min-width: 4.2rem;
-    height: 36px;
-    border: 1px solid rgb(var(--c-line-strong));
-    border-radius: 8px;
-    background: rgb(var(--c-surface));
-    font-size: 0.875rem;
+  }
+  .mu-title {
+    max-width: 12ch;
+    text-wrap: balance;
+  }
+  .mu-hint {
+    max-width: 24ch;
+  }
+  @media (max-width: 820px) {
+    .mu-bar {
+      flex-direction: column-reverse;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+    .mu-bar :global(.jp-chapters) {
+      flex: none;
+    }
+    .mu-bar :global(.jp-ctl button) {
+      flex: 1;
+    }
+    .mu-title {
+      max-width: none;
+    }
+    .mu-hint {
+      margin-top: 0.6rem;
+      max-width: 40ch;
+    }
   }
   .when-paused,
   [data-state="paused"] .when-playing {
@@ -116,7 +142,7 @@ const last = trips.at(-1)!;
     opacity: 0;
     visibility: hidden;
   }
-  .mu[data-state="done"] .mu-pause {
+  .mu[data-state="done"] :is(.mu-pause, :global(.jp-speed)) {
     visibility: hidden;
   }
 </style>
@@ -187,18 +213,32 @@ const last = trips.at(-1)!;
     const seed = Float32Array.from({ length: COUNT }, (_, i) => hash(i + 9000));
 
     // ---- Timing -------------------------------------------------------------
-    const LINE = 1.2; // the route reaches out from home
-    const LIFT = 2.3; // map → landmark
-    const HOLD = 3.1;
-    const LAND = 1.9; // landmark → map
+    const LINE = 0.75; // the route reaches out from home
+    const LIFT = 1.55; // map → landmark
+    const HOLD = 2.1;
+    const LAND = 1.2; // landmark → map
     const TRIP = LINE + LIFT + HOLD + LAND;
-    const chapters = trips.map((_, i) => ({ start: i * TRIP, still: i * TRIP + LINE + LIFT + 1 }));
+    const chapters = trips.map((_, i) => ({ start: i * TRIP, still: i * TRIP + LINE + LIFT + 0.1, leave: i * TRIP + LINE + LIFT + HOLD }));
 
     // ---- Drawing ------------------------------------------------------------
     let W = 1;
     let H = 1;
-    let colour = { ink: "", accent: "", faint: "", home: "" };
+    let colour = { ink: "", accent: "", faint: "", home: "", page: "" };
     const pointer = { x: -999, y: -999 };
+    /** Rings running outward through the dots from wherever the visitor tapped. */
+    let ripples: { x: number; y: number; at: number }[] = [];
+    const RIPPLE = 1100; // ms
+    /** Where each place sits on the canvas while the map is showing; empty when it isn't. */
+    let pins: [number, number][] = [];
+    const pinAt = (x: number, y: number) => {
+      let best = -1;
+      let gap = 24;
+      pins.forEach(([px, py], i) => {
+        const d = Math.hypot(px - x, py - y);
+        if (d < gap) (gap = d), (best = i);
+      });
+      return best;
+    };
 
     function render(time: number, clock: number, started: boolean) {
       const trip = Math.min(trips.length - 1, Math.floor(time / TRIP));
@@ -211,10 +251,10 @@ const last = trips.at(-1)!;
 
       // Map sits right of the words on wide screens, below them on tall ones.
       const wide = W > 820;
-      const mapH = wide ? H * 0.86 : H * 0.55;
+      const mapH = wide ? H * 0.86 : H * 0.5;
       const ms = Math.min(mapH / INDIA_HEIGHT, (W * 0.94) / INDIA_WIDTH);
       const mx = (wide ? W * 0.6 : W / 2) - (INDIA_WIDTH * ms) / 2;
-      const my = (wide ? H * 0.47 : H * 0.585) - (INDIA_HEIGHT * ms) / 2;
+      const my = (wide ? H * 0.47 : H * 0.6) - (INDIA_HEIGHT * ms) / 2;
       const ss = Math.min((W * 0.92) / 600, (H * (wide ? 0.62 : 0.5)) / 300, 1.6);
       const sx = W / 2 - 300 * ss;
       const sy = H * (wide ? 0.84 : 0.76) - 300 * ss;
@@ -224,6 +264,9 @@ const last = trips.at(-1)!;
       ctx.clearRect(0, 0, W, H);
       const buckets: Record<string, number[]> = { ink: [], accent: [], faint: [], home: [] };
       const reach = 70;
+      const now = performance.now();
+      ripples = ripples.filter((r) => now - r.at < RIPPLE);
+      const rings = ripples.map((r) => ({ ...r, p: (now - r.at) / RIPPLE }));
 
       for (let i = 0; i < COUNT; i++) {
         const m = land[i];
@@ -258,6 +301,16 @@ const last = trips.at(-1)!;
           const push = ((1 - near / reach) ** 2 * 26) / near;
           x += dx * push;
           y += dy * push;
+        }
+        for (const r of rings) {
+          const rx = x - r.x;
+          const ry = y - r.y;
+          const d = Math.hypot(rx, ry) || 1;
+          const off = 1 - Math.abs(d - r.p * 420) / 60;
+          if (off <= 0) continue;
+          const kick = (off * (1 - r.p) * 26) / d;
+          x += rx * kick;
+          y += ry * kick;
         }
         buckets[ink].push(x, y);
       }
@@ -302,6 +355,31 @@ const last = trips.at(-1)!;
         }
       }
 
+      // With the map at rest, every place is a button.
+      pins = !started || over ? ends.map(([x, y]) => [mx + x * ms, my + y * ms]) : [];
+      const hit = pinAt(pointer.x, pointer.y);
+      canvas.style.cursor = hit >= 0 ? "pointer" : "";
+      pins.forEach(([x, y], i) => {
+        ctx.beginPath();
+        ctx.arc(x, y, i === hit ? 8 : 5, 0, 7);
+        ctx.fillStyle = colour.accent;
+        ctx.strokeStyle = colour.page;
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+      });
+      if (hit >= 0) {
+        const [x, y] = pins[hit];
+        ctx.font = "600 16px Satoshi, sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 6;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = colour.page;
+        ctx.fillStyle = colour.ink;
+        ctx.strokeText(trips[hit].place, x + 15, y);
+        ctx.fillText(trips[hit].place, x + 15, y);
+      }
+
       const on = !started ? -1 : over ? trips.length : up > 0.35 && down < 0.4 ? trip : -1;
       notes.forEach((n, i) => n.classList.toggle("is-on", i === on));
     }
@@ -313,13 +391,26 @@ const last = trips.at(-1)!;
     });
     const player = createPlayer(root, chapters, trips.length * TRIP, render);
     onTheme(() => {
-      colour = { ink: token("fg", 0.9), accent: token("accent"), faint: token("subtle", 0.75), home: token("fg", 0.85) };
+      colour = { ink: token("fg", 0.9), accent: token("accent"), faint: token("subtle", 0.75), home: token("fg", 0.85), page: token("canvas") };
       player.repaint();
     });
     canvas.addEventListener("pointermove", (e) => {
       pointer.x = e.offsetX;
       pointer.y = e.offsetY;
+      player.poke();
     });
-    canvas.addEventListener("pointerleave", () => (pointer.x = pointer.y = -999));
+    canvas.addEventListener("pointerleave", () => {
+      pointer.x = pointer.y = -999;
+      player.poke();
+    });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    canvas.addEventListener("click", (e) => {
+      if (player.swiped()) return;
+      const pin = pinAt(e.offsetX, e.offsetY);
+      if (pin >= 0) return player.go(pin);
+      if (still.matches) return;
+      ripples.push({ x: e.offsetX, y: e.offsetY, at: performance.now() });
+      player.poke(RIPPLE + 60);
+    });
   }
 </script>
