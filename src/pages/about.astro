@@ -49,6 +49,32 @@ const stack = [
   "Docker",
 ];
 
+// Every number here is from public/resume.pdf. Keep the two in step.
+const experience = [
+  {
+    dates: "Oct 2025 — Present",
+    role: "Software Engineer",
+    company: "Petpooja",
+    href: LINKS.petpooja,
+    points: [
+      "Built Ask Finance, an AI assistant that answers restaurant merchants' questions about sales, payments and expenses. Every figure is computed in code, and 104 of 105 answers in its evaluation set were grounded.",
+      "Cut the assistant's token use per answer by 67–79% with a planner that picks the tools before the model runs.",
+      "Architected a high-throughput payment processing engine on MQTT and RabbitMQ, and built automated settlement reconciliation.",
+      "Cut the slowest dashboard calls from about 3 seconds to under 50 ms with partial indexes and rewritten queries.",
+    ],
+  },
+  {
+    dates: "Sep 2022 — Sep 2025",
+    role: "Software Engineer",
+    company: "Tezi App",
+    points: [
+      "Built backend services in Node.js, Express, PostgreSQL and MongoDB, and full-stack features in React and Next.js.",
+      "Designed access control, product management and company onboarding. GST and company verification doubled registration efficiency.",
+      "Built a vector-embedding pipeline for media data, and WhatsApp messaging services.",
+    ],
+  },
+];
+
 const aiTools = [
   { name: "Claude Code", use: "multi-file changes, refactors, and reading unfamiliar code fast" },
   { name: "Cursor", use: "in-editor work and line-level iteration" },
@@ -139,7 +165,7 @@ const aiTools = [
 
           <div>
             <h3 class="text-sub font-600 text-fg">In production</h3>
-            <!-- TODO(jay): add model/API names and one measurable outcome -->
+            {/* TODO(jay): add model/API names and one measurable outcome */}
             <p class="mt-2">
               I've shipped LLM-backed features: conversational assistants, retrieval over documents, structured
               extraction and summarization pipelines, and tool-calling agents. The interesting work is rarely the
@@ -186,23 +212,27 @@ const aiTools = [
       <!-- Experience -->
       <section aria-labelledby="experience" class="reveal mt-14">
         <SectionLabel id="experience" label="Experience" />
-        <div class="grid gap-2 pt-6 sm:grid-cols-[6rem_1fr] sm:gap-6">
-          <!-- TODO(jay): start date -->
-          <p class="text-meta-mono pt-0.5">[TODO] — Present</p>
-          <div>
-            <h3 class="text-sub font-600 text-fg">Software Engineer</h3>
-            <a href={LINKS.petpooja} target="_blank" rel="noopener noreferrer" class="group mt-1 inline-flex items-center gap-1 text-small text-muted @hover:text-accent">
-              Petpooja
-              <Icon name="ri:arrow-right-up-line" class="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-px group-hover:-translate-y-px" />
-            </a>
-            <!-- TODO(jay): replace with 2–4 specific, defensible bullets (what shipped, for whom, any numbers) -->
-            <ul class="mt-4 list-disc space-y-2 pl-5 text-body text-muted marker:text-subtle">
-              <li>Offline payments infrastructure: EDC card terminals, static and dynamic QR, settlement and reconciliation.</li>
-              <li>LLM-backed features in production — assistants, document retrieval, extraction pipelines, tool-calling agents.</li>
-              <li>Integrations with lending, wallet and POS partners; idempotent webhooks and fleet-scale polling.</li>
-            </ul>
-          </div>
-        </div>
+        {
+          experience.map(({ dates, role, company, href, points }, i) => (
+            <div class:list={["grid gap-2 sm:grid-cols-[6rem_1fr] sm:gap-6", i ? "pt-10" : "pt-6"]}>
+              <p class="text-meta-mono pt-0.5">{dates}</p>
+              <div>
+                <h3 class="text-sub font-600 text-fg">{role}</h3>
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer" class="group mt-1 inline-flex items-center gap-1 text-small text-muted @hover:text-accent">
+                    {company}
+                    <Icon name="ri:arrow-right-up-line" class="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-px group-hover:-translate-y-px" />
+                  </a>
+                ) : (
+                  <p class="mt-1 text-small text-muted">{company}</p>
+                )}
+                <ul class="mt-4 list-disc space-y-2 pl-5 text-body text-muted marker:text-subtle">
+                  {points.map((point) => <li>{point}</li>)}
+                </ul>
+              </div>
+            </div>
+          ))
+        }
       </section>
 
       <!-- Outside work -->

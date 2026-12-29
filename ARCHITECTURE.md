@@ -17,7 +17,7 @@ The site has one job: make a hiring manager at a **product company** or a **serv
 - **Order of emphasis everywhere:** AI systems → payments & systems → tech stack (stack is deliberately the quietest thing on the site; frameworks are the most replaceable part of an engineer).
 
 ### What the site must never do
-- Claim shipped AI work with specifics Jay hasn't confirmed. The "In production" paragraph on `/about` stays category-level (assistants, retrieval, extraction, agents) with `TODO(jay)` markers until he supplies model names and outcomes.
+- Claim shipped AI work with specifics Jay hasn't confirmed. The numbers under Experience on `/about` are confirmed and match `public/resume.pdf`; don't add others. The "In production" paragraph on `/about` stays category-level (assistants, retrieval, extraction, agents) with `TODO(jay)` markers until he supplies model names and outcomes.
 - Show fake project screenshots or links. Projects are `status: "building"` placeholders with typographic covers until they ship.
 - Publish invented numbers. Any metric on the site must be one Jay can defend.
 - Use AI-hype vocabulary ("AI-powered", "leveraging", "cutting-edge", "passionate about AI", sparkle emoji). Credibility comes from naming failure modes ("Where it doesn't help") and production requirements (evals, confidence gates, idempotent side effects).
@@ -187,7 +187,7 @@ Design intent of the current six: one entry per way a business actually wants to
 
 ## 12. Open TODOs (search `TODO(jay)`)
 
-- `/about`: Petpooja start date; 2–4 specific experience bullets; model/API names and one measurable outcome for "In production".
+- `/about`: model/API names and one measurable outcome for "In production".
 - Projects: everything is a placeholder until shipped (see §8).
 - Fonts to woff2; OG image regeneration; Netlify custom domain pointed at `jayboricha.com`.
 

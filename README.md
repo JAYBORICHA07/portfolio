@@ -30,7 +30,7 @@ The theme toggle stores `theme` in `localStorage`; first visit follows `prefers-
 ## Before deploying — search the code for `TODO(jay)`
 
 - **Hero:** replace `[X]` merchant count in `src/pages/index.astro` (or drop the clause).
-- **About:** Petpooja start date and 2–3 specific bullets in `src/pages/about.astro`; model/API names and one measurable outcome in the "In production" paragraph.
+- **About:** model/API names and one measurable outcome in the "In production" paragraph of `src/pages/about.astro`.
 - **Projects:** the five entries in `src/data/projects.ts` are placeholders for work in progress (`status: "building"`, no links). As each ships: add `repo`/`demo`, a screenshot in `src/assets/projects/` (`image`/`imageAlt`), flip `status` to `"live"`.
 - **Resume:** replace `public/resume.pdf` with a new PDF of the same name (linked from the hero and contact card).
 - **Fonts:** optional — convert `public/fonts/*.ttf` to woff2 (`pip install fonttools brotli`, `pyftsubset … --flavor=woff2`) and add a woff2 `src` in `global.css`.
